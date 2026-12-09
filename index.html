@@ -26,10 +26,8 @@ details{margin-top:12px;border:1px solid #565475;border-radius:9px;padding:10px}
 @keyframes loadSlide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 @media(prefers-reduced-motion:reduce){#loadBar .fill,#loadBar.indeterminate .fill{animation:none}}
 header{margin-bottom:22px}
-#toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);width:min(92vw,520px);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:2px solid #67efda;border-radius:14px;background:#0f3138;color:#e8fffb;font-size:18px;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 4px rgba(103,239,218,.18)}
-#toast button{flex:none;font-weight:700}
-</style><main>
-<div id="toast" role="alert" hidden><span id="toastText"></span><button id="toastClose" type="button">好</button></div><header><h1>影片合成浮水印</h1></header>
+button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weight:700}
+</style><main><header><h1>影片合成浮水印</h1></header>
 <div id="loadBar" role="progressbar" aria-live="polite" hidden><div class="head"><span id="loadText"></span><span id="loadPct"></span></div><div class="track"><div class="fill" id="loadFill"></div></div></div>
 <div class="layout"><section><h2>合成預覽</h2><div class="stage"><video id="a" playsinline preload="auto"></video><canvas hidden id="frame" width="640" height="360"></canvas><small id="empty">先選擇主影片</small></div>
 <small>用手指拖曳浮水印。彈跳模式下，拖曳的位置就是彈跳起點（請先把進度拉到 0:00）；其他移動方式拖曳後會變成固定位置。</small><label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
@@ -918,17 +916,9 @@ function resetExport(){
  if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=null}
  exportedFile=null;$('album').hidden=$('save').hidden=true;$('save').removeAttribute('href');
 }
-let toastTimer;
-function notify(text){
- clearTimeout(toastTimer);
- $('toastText').textContent=text;$('toast').hidden=false;
- toastTimer=setTimeout(()=>{$('toast').hidden=true},9000);
-}
-$('toastClose').onclick=()=>{clearTimeout(toastTimer);$('toast').hidden=true};
-const savedNotice='✅ 已完成！若剛才選的是「儲存影片」，可到「照片」App 查看。';
 $('album').onclick=async()=>{
  if(!exportedFile)return;
- try{await navigator.share({files:[exportedFile]});notify(savedNotice)}
+ try{await navigator.share({files:[exportedFile]})}
  catch(error){say(error.name==='AbortError'?'已取消分享，可再次點「存到相簿」。':'無法開啟分享選單，請再點一次「存到相簿」。')}
 };
 const valid=v=>v.readyState>=2 && Number.isFinite(v.duration) && v.duration>0;
@@ -1020,7 +1010,7 @@ function addLayer(file=null){
  for(const el of controls.querySelectorAll('[id]')){nodes.set(el.id,el);el.id='layer-'+id+'-'+el.id}
  for(const label of controls.querySelectorAll('label[for]'))label.htmlFor='layer-'+id+'-'+label.htmlFor;
  const $=key=>nodes.get(key);
- const remove=document.createElement('button');remove.textContent='移除此圖層';
+ const remove=document.createElement('button');remove.textContent='移除此圖層';remove.className='removeLayer';
  controls.append(remove);panel.append(summary,controls);panel.open=true;
  for(const other of layers)other.panel.open=false;
  document.getElementById('layers').append(panel);
@@ -1512,22 +1502,49 @@ function abort(message){
  say(message);
 }
 $('cancel').onclick=()=>abort('已取消。');
-// 開啟頁面期間就保持螢幕常亮（不只合成時）；回到頁面時自動重新取得。
+// 開啟頁面期間就保持螢幕常亮、不讓裝置休眠；被系統解除時自動重試。
+let noSleepVideo=null;
+function startNoSleepVideo(){
+ // 相容備援：播放一支 2 秒、靜音、黑色的小影片，部分舊版 iOS 會因此不休眠。
+ if(noSleepVideo)return;
+ const video=document.createElement('video');
+ video.setAttribute('playsinline','');video.setAttribute('aria-hidden','true');
+ video.muted=true;video.loop=true;
+ video.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none';
+ video.src='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM1bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAl90cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHXbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABgm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUJzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAe/+EAGGdCwB6mERCbARAAAAMAEAAAAwBA8WLhGAEABWjIQjLIAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAACtwAAArcAAAAGHN0dHMAAAAAAAAAAQAAAAQAACAAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAQAAAABAAAAJHN0c3oAAAAAAAAAAAAAAAQAAAKZAAAACgAAAAoAAAAKAAAAFHN0Y28AAAAAAAAAAQAAA2UAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAACv21kYXQAAAJ8BgX//3jcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MTYgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDEzMSBtZT11bWggc3VibWU9MTAgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0yNCBjaHJvbWFfbWU9MSB0cmVsbGlzPTIgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBzdGl0Y2hhYmxlPTEgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD00IGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQgcmM9Y3JmIG1idHJlZT0xIGNyZj00MC4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAFWWIgg3kxQABIHvvvrrrrrrrrrrrrwAAAAZBmhwbwjAAAAAGQZoqBvCMAAAABkGaOwTwjA==';
+ document.body.append(video);
+ video.play().then(()=>{noSleepVideo=video;if(!screenSession)screenNotice('已用相容模式保持螢幕常亮')}).catch(()=>video.remove());
+}
 async function holdPageAwake(fromGesture=false){
- if(document.hidden||pageLockPending||!('wakeLock' in navigator)||pageLock&&!pageLock.released)return;
+ if(document.hidden||pageLockPending||pageLock&&!pageLock.released)return;
+ if(!('wakeLock' in navigator)){if(fromGesture)startNoSleepVideo();return}
  pageLockPending=true;
  try{
   const lock=await navigator.wakeLock.request('screen');
   pageLock=lock;
-  lock.addEventListener('release',()=>{if(pageLock===lock)pageLock=null},{once:true});
+  if(noSleepVideo){noSleepVideo.pause();noSleepVideo.remove();noSleepVideo=null}
+  lock.addEventListener('release',()=>{
+   if(pageLock!==lock)return;
+   pageLock=null;
+   if(!document.hidden)setTimeout(()=>void holdPageAwake(),500);
+  },{once:true});
   if(!screenSession)screenNotice('開啟期間保持螢幕常亮');
  }catch{
-  // 開頁時被瀏覽器拒絕先不提示，等點擊後再試一次；點擊後仍失敗才告知。
-  if(fromGesture&&!screenSession)screenNotice('此裝置無法保持常亮（可能是省電模式），請留意螢幕自動鎖定。');
+  // 開頁時被瀏覽器拒絕先不提示，等點擊後改用相容模式；仍失敗才告知。
+  if(fromGesture){
+   startNoSleepVideo();
+   if(!screenSession&&!noSleepVideo)screenNotice('此裝置無法保持常亮（可能是省電模式），請留意螢幕自動鎖定。');
+  }
  }finally{pageLockPending=false}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void holdPageAwake()});
-for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{if(!pageLock)void holdPageAwake(true)},{passive:true});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return;
+ void holdPageAwake();
+ noSleepVideo?.play().catch(()=>{});
+});
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{if(!pageLock&&!noSleepVideo)void holdPageAwake(true)},{passive:true});
+// 每 10 秒檢查一次，常亮若被解除就重新取得。
+setInterval(()=>{if(!document.hidden&&!pageLock&&!noSleepVideo)void holdPageAwake()},10000);
 void holdPageAwake();
 document.addEventListener('visibilitychange',()=>{
  const session=screenSession;
@@ -1548,7 +1565,7 @@ function publishMp4(parts){
     $('album').hidden=!shareable;
     say(shareable?'MP4 已完成。點「存到相簿」，在分享選單選「儲存影片」。':'MP4 已完成。此瀏覽器無法直接存到相簿，請點「下載 MP4」。');
     // 網頁無法在背景直接寫入相簿；先嘗試自動開啟分享選單，被瀏覽器擋下就維持手動按鈕。
-    if(shareable)navigator.share({files:[exportedFile]}).then(()=>notify(savedNotice)).catch(()=>{});
+    if(shareable)navigator.share({files:[exportedFile]}).catch(()=>{});
 }
 $('render').onclick=async()=>{
  pause();busy=true;discarded=false;refresh();say('正在準備匯出…');
