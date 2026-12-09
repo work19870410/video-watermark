@@ -35,11 +35,18 @@ button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weigh
 <label for="exportSpeed">FPS 設定</label><select id="exportSpeed"><option value="quality">原片 FPS</option><option value="fast" selected>30 FPS</option></select>
 <div class="buttons"><button id="play" disabled>預覽影片</button><button class="primary" id="render" disabled>開始合成</button><button hidden id="cancel">取消</button><button id="album" hidden>存到相簿</button><a id="save" hidden>下載 MP4</a></div><small id="wakeStatus" role="status" hidden></small><p role="status" id="status">請先選主影片，再加入浮水印。</p>
 <small>合成時請保持在這個畫面。主影片會保留聲音，浮水印影片不會有聲音。</small></section>
-<aside><h2>選擇影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*"><hr><h2>浮水印 <small id="layerCount"></small></h2><label for="fileB">加入圖片、影片或 GIF（可多選）</label><input id="fileB" type="file" multiple accept="image/*,video/*,.gif"><div class="buttons"><button id="addText">＋ 加文字</button></div><small id="limitNotice" role="status"></small><div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small></footer></main>
+<aside><h2>選擇影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*">
+<label for="volume">主影片音量 <output id="volumeText">100%</output></label><input id="volume" type="range" min="0" max="200" step="5" value="100">
+<small>預覽時即時生效；合成時會重新處理音軌。0% 為靜音，成品不會有聲音。</small><hr><h2>浮水印 <small id="layerCount"></small></h2><label for="fileB">加入圖片、影片或 GIF（可多選）</label><input id="fileB" type="file" multiple accept="image/*,video/*,.gif"><div class="buttons"><button id="addText">＋ 加文字</button></div><small id="limitNotice" role="status"></small><div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small></footer></main>
 <template id="mediaTemplate"><label for="mode">移動方式</label><select id="mode"><option value="bounce">彈跳反彈</option><option value="horizontal">左右移動</option><option value="vertical">上下移動</option><option value="orbit">繞圈移動</option><option value="fixed" selected>不移動</option></select>
 <label for="opacity">透明程度 <output id="alphaText"></output></label><input id="opacity" type="range" min="0" max="100" value="65">
 <label for="size">大小 <output id="sizeText"></output></label><input id="size" type="range" min="5" max="100" value="50">
-<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1"><hr><label><input id="keyEnabled" type="checkbox"> 移除背景色</label>
+<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1"><hr><label>裁切素材（%） <output id="cropText"></output></label>
+<label for="cropTop">上</label><input id="cropTop" type="range" min="0" max="80" value="0">
+<label for="cropBottom">下</label><input id="cropBottom" type="range" min="0" max="80" value="0">
+<label for="cropLeft">左</label><input id="cropLeft" type="range" min="0" max="80" value="0">
+<label for="cropRight">右</label><input id="cropRight" type="range" min="0" max="80" value="0">
+<hr><label><input id="keyEnabled" type="checkbox"> 移除背景色</label>
 <div id="keyOptions" hidden><small>開啟後，點圖片選背景色，也可以自己選顏色。</small>
 <canvas id="sample" width="1" height="1" style="display:block;width:auto;height:auto;max-width:100%;max-height:140px;object-fit:fill;touch-action:manipulation;cursor:crosshair;margin-top:10px" aria-label="點圖片選擇要移除的顏色"></canvas>
 <small id="keyInfo" role="status"></small><label for="keyColor">要移除的顏色</label><input type="color" id="keyColor" value="#00ff00">
@@ -801,33 +808,96 @@ async function overlayReader(file){
   };
  }catch(error){input.dispose();throw error}
 }
+// 把原始音軌解碼、乘上音量、再編碼成 AAC。瀏覽器不支援時丟出錯誤，由呼叫端退回原音量。
+async function createGainer(decoderConfig,gain,emit){
+ if(!window.AudioDecoder||!window.AudioEncoder||!window.AudioData||!window.EncodedAudioChunk)throw Error('此瀏覽器不支援音訊編碼');
+ const sampleRate=decoderConfig.sampleRate,channels=decoderConfig.numberOfChannels;
+ const encoderConfig={codec:'mp4a.40.2',sampleRate,numberOfChannels:channels,bitrate:channels>1?160000:96000};
+ if(!(await AudioDecoder.isConfigSupported(decoderConfig)).supported)throw Error('無法解碼原始音軌');
+ if(!(await AudioEncoder.isConfigSupported(encoderConfig)).supported)throw Error('無法重新編碼音軌');
+ let template=null,metaConfig=null,failure=null,chain=Promise.resolve();
+ const encoder=new AudioEncoder({
+  output:(chunk,meta)=>{
+   const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
+   if(meta?.decoderConfig)metaConfig=meta.decoderConfig;
+   const packet=template.clone({data,type:'key',timestamp:chunk.timestamp/1e6,duration:(chunk.duration||Math.round(1024/sampleRate*1e6))/1e6});
+   const config=metaConfig;
+   chain=chain.then(()=>emit(packet,config));
+  },
+  error:error=>{failure=error}
+ });
+ encoder.configure(encoderConfig);
+ const decoder=new AudioDecoder({
+  output:data=>{
+   try{
+    const frames=data.numberOfFrames,ch=data.numberOfChannels,buffer=new Float32Array(frames*ch);
+    for(let c=0;c<ch;c++){
+     const plane=buffer.subarray(c*frames,(c+1)*frames);
+     data.copyTo(plane,{planeIndex:c,format:'f32-planar'});
+     for(let i=0;i<frames;i++){const v=plane[i]*gain;plane[i]=v>1?1:v<-1?-1:v}
+    }
+    const scaled=new AudioData({format:'f32-planar',sampleRate:data.sampleRate,numberOfFrames:frames,numberOfChannels:ch,timestamp:data.timestamp,data:buffer});
+    encoder.encode(scaled);scaled.close();
+   }catch(error){failure=error}
+   finally{data.close()}
+  },
+  error:error=>{failure=error}
+ });
+ decoder.configure(decoderConfig);
+ return {
+  get queue(){return decoder.decodeQueueSize+encoder.encodeQueueSize},
+  push(packet){
+   if(failure)throw failure;
+   template=template||packet;
+   decoder.decode(new EncodedAudioChunk({type:'key',timestamp:Math.round(packet.timestamp*1e6),duration:Math.round((packet.duration||0)*1e6),data:packet.data}));
+  },
+  async finish(){
+   await decoder.flush();await encoder.flush();await chain;
+   if(failure)throw failure;
+  },
+  close(){try{decoder.close()}catch{}try{encoder.close()}catch{}}
+ };
+}
 async function encode(file,canvas,composite,check,beforeFinalize,options={}){
  const input=ms(file);
  const fileTarget=createMp4Target();
- let output,audioPackets=null;
+ let output,audioPackets=null,gainer=null;
  try{
   const track=await input.getPrimaryVideoTrack();
   if(!track||!await track.canDecode())throw Error('無法逐格解碼');
   const {width,height}=canvas,bitrate=Number.isFinite(options.bitrate)&&options.bitrate>0?options.bitrate:Math.max(2e6,Math.min(options.fast?8e6:12e6,Math.round(width*height*(options.fast?5:8))));
   if(!await canEncodeVideo('avc',{width,height,bitrate}))throw Error('無法逐格編碼');
-  const audio=await input.getPrimaryAudioTrack(),codec=audio&&await audio.getCodec();
+  const gain=Number.isFinite(options.gain)?Math.max(0,options.gain):1;
+  let audio=await input.getPrimaryAudioTrack();
+  if(audio&&gain===0)audio=null; // 靜音：成品不寫入音軌
+  const codec=audio&&await audio.getCodec();
+  const decoderConfig=audio&&await audio.getDecoderConfig();
+  let audioSource=null;
   const format=new Mp4OutputFormat({fastStart:false});
-  if(audio&&!format.getSupportedAudioCodecs().includes(codec))throw Error('音軌格式不相容');
+  if(audio&&gain!==1){
+   try{gainer=await createGainer(decoderConfig,gain,(packet,config)=>audioSource.add(packet,{decoderConfig:config}))}
+   catch(error){console.warn(error);gainer=null;options.onAudioNote?.('此瀏覽器無法調整匯出音量，成品維持原音量。')}
+  }
+  const outputCodec=gainer?'aac':codec;
+  if(audio&&!format.getSupportedAudioCodecs().includes(outputCodec))throw Error('音軌格式不相容');
   output=new Output({format,target:fileTarget.target});
   // 優先要求硬體編碼；裝置不支援就維持預設。
   let hardwareAcceleration;
   try{if(await canEncodeVideo('avc',{width,height,bitrate,hardwareAcceleration:'prefer-hardware'}))hardwareAcceleration='prefer-hardware'}catch{}
   const videoSource=new CanvasSource(canvas,{codec:'avc',bitrate,latencyMode:options.fast?'realtime':'quality',...(hardwareAcceleration?{hardwareAcceleration}:{})});
   output.addVideoTrack(videoSource);
-  const audioSource=audio&&new EncodedAudioPacketSource(codec);
+  audioSource=audio&&new EncodedAudioPacketSource(outputCodec);
   if(audioSource)output.addAudioTrack(audioSource);
   await output.start();
-  const decoderConfig=audio&&await audio.getDecoderConfig();
-  audioPackets=audio?new EncodedPacketSink(audio).packets():null;
+    audioPackets=audio?new EncodedPacketSink(audio).packets():null;
   let nextAudio=audioPackets?await audioPackets.next():null;
   async function copyAudioUntil(time){
    while(nextAudio&&!nextAudio.done&&nextAudio.value.timestamp<=time){
-    check();await audioSource.add(nextAudio.value,{decoderConfig});
+    check();
+    if(gainer){
+     while(gainer.queue>48){check();await new Promise(resolve=>setTimeout(resolve,4))}
+     gainer.push(nextAudio.value);
+    }else await audioSource.add(nextAudio.value,{decoderConfig});
     nextAudio=await audioPackets.next();
    }
   }
@@ -854,15 +924,19 @@ async function encode(file,canvas,composite,check,beforeFinalize,options={}){
    try{const rest=await pending;rest?.value?.close?.()}catch{}
    try{await iterator.return?.()}catch{}
   }
-  await copyAudioUntil(Infinity);audioSource?.close();
+  await copyAudioUntil(Infinity);
   videoSource.close();
+  // 先結束影像軌，音軌才不會等影像而卡住。
+  if(gainer)await gainer.finish();
+  audioSource?.close();
   // Release decoded frames before the container metadata is finalized.
   input.dispose();
   await beforeFinalize?.();check();
   await output.finalize();check();
   return fileTarget.blob();
  }finally{
-  try{await audioPackets?.return()}
+  try{gainer?.close()}catch{}
+   try{await audioPackets?.return()}
   finally{
    try{if(output?.state==='started')await output.cancel()}
    finally{input.dispose();fileTarget.clear()}
@@ -902,7 +976,25 @@ const a=$('a'),canvas=$('frame'),ctx=canvas.getContext('2d',{alpha:false});
 const maxLayers=5;
 const layers=[];
 let nextId=1,drag=null;
-let busy=false, recorder, stream, audio, audioOut, monitorGain, discarded=false, frameId, downloadUrl;
+let busy=false, recorder, stream, audio, audioOut, monitorGain, volumeGain, discarded=false, frameId, downloadUrl;
+const volumeValue=()=>Number($('volume').value)/100;
+// 主影片聲音走 Web Audio：音量調整、預覽與即時錄製共用同一條音訊路徑。
+function ensureAudioGraph(){
+ if(audio)return;
+ audio=new AudioContext();
+ const source=audio.createMediaElementSource(a);
+ audioOut=audio.createMediaStreamDestination();
+ volumeGain=audio.createGain();volumeGain.gain.value=volumeValue();
+ monitorGain=audio.createGain();
+ source.connect(volumeGain);volumeGain.connect(audioOut);
+ volumeGain.connect(monitorGain);monitorGain.connect(audio.destination);
+}
+$('volume').oninput=()=>{
+ const v=volumeValue();
+ $('volumeText').textContent=Math.round(v*100)+'%';
+ // 保持 100% 且尚未建立音訊路徑時，維持原本的播放方式，不多做處理。
+ if(v!==1||audio){ensureAudioGraph();volumeGain.gain.value=v;audio.resume?.().catch(()=>{})}
+};
 const mp4Types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4'];
 const mp4Type=mp4Types.find(type=>window.MediaRecorder?.isTypeSupported?.(type));
 const realtimeAvailable=!!(mp4Type&&canvas.captureStream&&window.AudioContext);
@@ -1027,12 +1119,21 @@ function addLayer(file=null){
  const bounce=isText?{x:(.2+phase)%1,y:(.85+phase)%1}:{x:(.3+phase)%1,y:(.5+phase*1.3)%1};
  const wrap2=v=>((v%2)+2)%2;
  const sourceFile=file;
- const overlayWidth=()=>overlay?.videoWidth||overlay?.naturalWidth||overlay?.width||0;
- const overlayHeight=()=>overlay?.videoHeight||overlay?.naturalHeight||overlay?.height||0;
+ const rawWidth=()=>overlay?.videoWidth||overlay?.naturalWidth||overlay?.width||0;
+ const rawHeight=()=>overlay?.videoHeight||overlay?.naturalHeight||overlay?.height||0;
+ // 裁切範圍（上下左右各 0～80%），overlayWidth/Height 代表裁切後的尺寸。
+ const cropValue=key=>Number($(key)?.value)||0;
+ const cropRect=()=>{
+  const W=rawWidth(),H=rawHeight();
+  const l=cropValue('cropLeft')/100,r=cropValue('cropRight')/100,t=cropValue('cropTop')/100,b=cropValue('cropBottom')/100;
+  return {sx:W*l,sy:H*t,sw:Math.max(1,W*(1-l-r)),sh:Math.max(1,H*(1-t-b))};
+ };
+ const overlayWidth=()=>rawWidth()?Math.max(1,Math.round(cropRect().sw)):0;
+ const overlayHeight=()=>rawHeight()?Math.max(1,Math.round(cropRect().sh)):0;
  const overlayReady=()=>!!overlay&&(overlay instanceof HTMLVideoElement?valid(overlay):overlayWidth()>0);
  function mediaGeometry(frameWidth,frameHeight){
   const width=overlayWidth(),height=overlayHeight();
-  const referenceScale=Math.min(frameWidth,frameHeight)/Math.max(width,height);
+  const referenceScale=Math.min(frameWidth,frameHeight)/Math.max(rawWidth(),rawHeight());
   const fitScale=Math.min(frameWidth/width,frameHeight/height);
   const scale=Math.min(fitScale,referenceScale*$('size').valueAsNumber/100);
   return {w:width*scale,h:height*scale,maxPercent:Math.ceil(100*fitScale/referenceScale-1e-8)};
@@ -1079,14 +1180,29 @@ function addLayer(file=null){
    const {w,h}=mediaGeometry(W,H);
    const box=place(w,h,$('mode').value,$('speed').value,mediaTime);
    ctx.save();ctx.globalAlpha=Number($('opacity').value)/100;
-   if(exportFrame&&(!$('keyEnabled').checked||blocked))exportFrame.draw(ctx,box.x,box.y,w,h);
-   else ctx.drawImage(watermark(w,h),box.x,box.y,w,h);
+   if(exportFrame&&(!$('keyEnabled').checked||blocked))drawCropped(ctx,box.x,box.y,w,h);
+   else{const source=watermark(w,h);if(source===overlay)drawCropped(ctx,box.x,box.y,w,h);else ctx.drawImage(source,box.x,box.y,w,h)}
    ctx.restore();
   }
  };
  layers.push(layer);
  let loadError=false;
  const keyed=document.createElement('canvas'),keyCtx=keyed.getContext('2d',{willReadFrequently:true});
+ const cropTmp=document.createElement('canvas');
+ // 把（裁切後的）素材畫到目標；影片逐格匯出時，先整張縮到目標比例再裁切。
+ function drawCropped(target,dx,dy,dw,dh){
+  const c=cropRect();
+  if(!exportFrame){target.drawImage(overlay,c.sx,c.sy,c.sw,c.sh,dx,dy,dw,dh);return}
+  const W=rawWidth(),H=rawHeight();
+  if(!c.sx&&!c.sy&&c.sw>=W&&c.sh>=H){exportFrame.draw(target,dx,dy,dw,dh);return}
+  const tw=Math.min(4096,Math.max(1,Math.round(W*dw/c.sw))),th=Math.min(4096,Math.max(1,Math.round(H*dh/c.sh)));
+  if(cropTmp.width!==tw)cropTmp.width=tw;
+  if(cropTmp.height!==th)cropTmp.height=th;
+  const tctx=cropTmp.getContext('2d');
+  tctx.clearRect(0,0,tw,th);
+  exportFrame.draw(tctx,0,0,tw,th);
+  target.drawImage(cropTmp,c.sx*tw/W,c.sy*th/H,c.sw*tw/W,c.sh*th/H,dx,dy,dw,dh);
+ }
  const sample=$('sample'),sampleCtx=sample?.getContext('2d',{willReadFrequently:true});
  let autoPick=true,readFallback=false,blocked=false,imageCache='',lastKeyFrame=null;
 function setKey(rgb,method){
@@ -1134,9 +1250,9 @@ function readFailure(error){
 }
 function showSample(){
  if(!$('keyEnabled').checked||!overlayReady())return;
- const scale=Math.min(1,320/overlayWidth(),180/overlayHeight());
- sample.width=Math.max(1,Math.round(overlayWidth()*scale));
- sample.height=Math.max(1,Math.round(overlayHeight()*scale));
+ const scale=Math.min(1,320/rawWidth(),180/rawHeight());
+ sample.width=Math.max(1,Math.round(rawWidth()*scale));
+ sample.height=Math.max(1,Math.round(rawHeight()*scale));
  sampleCtx.drawImage(overlay,0,0,sample.width,sample.height);
  if(autoPick&&!blocked){
   try{
@@ -1164,14 +1280,13 @@ function watermark(w,h){
  if(!keyOn&&!staticImage&&!pausedVideo)return overlay;
  const width=Math.max(1,Math.min(overlayWidth(),Math.round(w)));
  const height=Math.max(1,Math.min(overlayHeight(),Math.round(h)));
- const cacheId=[keyOn,gif?.index,pausedVideo?layer.video.currentTime:'',width,height,$('keyColor').value,$('tolerance').value,$('feather').value].join('/');
+ const cacheId=[keyOn,gif?.index,pausedVideo?layer.video.currentTime:'',width,height,$('cropTop').value,$('cropBottom').value,$('cropLeft').value,$('cropRight').value,$('keyColor').value,$('tolerance').value,$('feather').value].join('/');
 
  if((staticImage||gif||pausedVideo||exportFrame&&lastKeyFrame===exportFrame)&&imageCache===cacheId)return keyed;
  if(keyed.width!==width)keyed.width=width;
  if(keyed.height!==height)keyed.height=height;
  keyCtx.clearRect(0,0,width,height);
- if(exportFrame)exportFrame.draw(keyCtx,0,0,width,height);
- else keyCtx.drawImage(overlay,0,0,width,height);
+ drawCropped(keyCtx,0,0,width,height);
  if(!keyOn){imageCache=cacheId;return keyed}
  let frame;
  try{frame=keyCtx.getImageData(0,0,width,height)}catch(error){readFailure(error);return overlay}
@@ -1215,10 +1330,21 @@ function drawText(W,H,mediaTime){
   }else{
    $('keyOptions').hidden=!$('keyEnabled').checked;
    $('alphaText').value=$('opacity').value+'%';$('sizeText').value=$('size').value+'%';$('speedText').value=$('speed').value+'×';
+   $('cropText').value='上'+$('cropTop').value+' 下'+$('cropBottom').value+' 左'+$('cropLeft').value+' 右'+$('cropRight').value;
    $('tolText').value=$('tolerance').value+'%';$('softText').value=$('feather').value+'%';
   }
  }
  controls.oninput=e=>{
+  if(!isText){
+   const pairs={cropTop:'cropBottom',cropBottom:'cropTop',cropLeft:'cropRight',cropRight:'cropLeft'};
+   for(const key of Object.keys(pairs)){
+    if(e.target!==$(key))continue;
+    // 上下、左右合計最多裁掉 90%，至少留 10%。
+    const limit=90-Number($(pairs[key]).value);
+    if(Number($(key).value)>limit)$(key).value=limit;
+    imageCache='';layer.updateSizeRange();
+   }
+  }
   if(e.target===$('keyEnabled'))showSample();
   if(e.target===$('keyColor')){autoPick=false;$('keyInfo').textContent='手動選色 '+$('keyColor').value.toUpperCase()}
   updateControls();draw();refresh();
@@ -1248,10 +1374,10 @@ function drawText(W,H,mediaTime){
      if(removed)return;
      if(!overlayReady()){failed();return}
      // 超大圖片先縮小（長邊上限 2048），避免解碼後佔用過多記憶體。
-     const image=overlay,longSide=Math.max(overlayWidth(),overlayHeight());
+     const image=overlay,longSide=Math.max(rawWidth(),rawHeight());
      if(longSide>2048){
       const scale=2048/longSide,small=document.createElement('canvas');
-      small.width=Math.max(1,Math.round(overlayWidth()*scale));small.height=Math.max(1,Math.round(overlayHeight()*scale));
+      small.width=Math.max(1,Math.round(rawWidth()*scale));small.height=Math.max(1,Math.round(rawHeight()*scale));
       small.getContext('2d').drawImage(image,0,0,small.width,small.height);
       const url=image.src;image.onload=null;image.removeAttribute('src');URL.revokeObjectURL(url);
       overlay=small;
@@ -1458,6 +1584,7 @@ async function start(){
 }
 $('play').onclick=async()=>{
  if(!a.paused){pause();return}
+ audio?.resume?.().catch(()=>{});
  try{if(a.ended)await seek(a,0);await Promise.all(videos().filter(valid).map(v=>seek(v,a.currentTime%v.duration)));await start()}catch{abort('無法播放，請重新選擇影片。')}
 };
 let pageLock=null,pageLockPending=false;
@@ -1608,7 +1735,7 @@ $('render').onclick=async()=>{
      await Promise.all(videoLayers.map(layer=>layer.finishFrames()));check();
      say('影格已完成，正在封裝 MP4…');
      await new Promise(resolve=>setTimeout(resolve,0));
-    },{fast:$('exportSpeed').value==='fast',bitrate:8000000});
+    },{fast:$('exportSpeed').value==='fast',bitrate:8000000,gain:Number($('volume').value)/100,onAudioNote:text=>{document.getElementById('limitNotice').textContent=text}});
     check();publishMp4([data]);preciseJob=null;cleanup();return;
    }catch(error){
     await Promise.allSettled(videoLayers.map(layer=>layer.finishFrames()));preciseJob=null;
@@ -1617,7 +1744,7 @@ $('render').onclick=async()=>{
    }
   }
   if(!realtimeAvailable)throw Error('無法匯出此格式');
-  if(!audio){audio=new AudioContext();const source=audio.createMediaElementSource(a);audioOut=audio.createMediaStreamDestination();source.connect(audioOut);monitorGain=audio.createGain();source.connect(monitorGain);monitorGain.connect(audio.destination)}
+  ensureAudioGraph();
   monitorGain.gain.value=0;await audio.resume();await Promise.all([seek(a,0),...videos().filter(valid).map(v=>seek(v,0))]);if(screenSession!==session)return;
   fitCanvas();draw();
   const manual=typeof window.CanvasCaptureMediaStreamTrack?.prototype.requestFrame==='function';
