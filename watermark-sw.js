@@ -1,5 +1,5 @@
 // 每次發版請更新 BUILD（日期＋序號即可），瀏覽器才會重新安裝並換新快取。
-const BUILD='2026-12-09.1';
+const BUILD='2026-12-08.1';
 const cacheName='oden-watermark-shell-'+BUILD;
 const scope=new URL(self.registration.scope);
 // 不管部署時叫 index.html 或 video-watermark.html，兩種檔名都會嘗試快取。
