@@ -37,71 +37,44 @@ button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weigh
 .cropRect i:nth-child(7){left:-8px;top:50%;margin-top:-7px}.cropRect i:nth-child(8){right:-8px;top:50%;margin-top:-7px}
 .unify{margin:10px 0;padding:10px 12px;border:1px solid #3b4658;border-radius:10px}
 .unify summary{font-weight:700;cursor:pointer}
-details.adv{margin:10px 0;padding:0 12px;border:1px solid #2f3a4c;border-radius:10px;background:rgba(255,255,255,.02)}
-details.adv>summary{padding:11px 0;font-weight:700;cursor:pointer;list-style-position:inside}
-details.adv[open]>summary{border-bottom:1px solid #2f3a4c;margin-bottom:8px}
-details.adv>label,details.adv>small{display:block}
 </style><main><header><h1>影片合成浮水印</h1></header>
 <div id="loadBar" role="progressbar" aria-live="polite" hidden><div class="head"><span id="loadText"></span><span id="loadPct"></span></div><div class="track"><div class="fill" id="loadFill"></div></div></div>
-<div class="layout"><section><h2>預覽與合成</h2><div class="stage"><video id="a" playsinline preload="auto"></video><canvas hidden id="frame" width="640" height="360"></canvas><small id="empty">先選擇主影片</small></div>
-<small>手指按住浮水印就能拖動。（彈跳：先把進度條拉到最左邊再拖）</small><label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
-<small id="estimate" role="status"></small>
+<div class="layout"><section><h2>合成預覽</h2><div class="stage"><video id="a" playsinline preload="auto"></video><canvas hidden id="frame" width="640" height="360"></canvas><small id="empty">先選擇主影片</small></div>
+<small>用手指拖曳浮水印。彈跳模式下，拖曳的位置就是彈跳起點（請先把進度拉到 0:00）；其他移動方式拖曳後會變成固定位置。</small><label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
+<label for="resolution">影片畫質</label><select id="resolution"><option value="original">原片畫質</option><option value="1080" selected>1080p</option><option value="720">720p</option></select>
+<label for="exportSpeed">FPS 設定</label><select id="exportSpeed"><option value="quality">原片 FPS</option><option value="fast" selected>30 FPS</option></select>
 <div class="buttons"><button id="play" disabled>預覽影片</button><button class="primary" id="render" disabled>開始合成</button><button hidden id="cancel">取消</button><button id="album" hidden>存到相簿</button><a id="save" hidden>下載 MP4</a></div><small id="wakeStatus" role="status" hidden></small><p role="status" id="status">請先選主影片，再加入浮水印。</p>
-<details class="adv" id="exportSettings"><summary>⚙️ 輸出設定 <small id="exportSummary"></small></summary>
-<label for="resolution">畫質</label><select id="resolution"><option value="original">最清楚（原片畫質）</option><option value="1080" selected>標準 1080p（推薦）</option><option value="720">省空間 720p</option></select>
-<label for="exportSpeed">流暢度（FPS）</label><select id="exportSpeed"><option value="quality">跟原片一樣</option><option value="fast" selected>30 FPS（推薦，比較快）</option></select>
-<label for="aspect">畫面比例</label><select id="aspect"><option value="original">跟原片一樣</option><option value="0.5625">直式 9:16（限動、Reels）</option><option value="0.8">4:5（IG 貼文）</option><option value="1">正方形 1:1</option><option value="1.7778">橫式 16:9</option></select>
-<div id="fitRow" hidden><label for="aspectFit">多出來的部分怎麼辦</label><select id="aspectFit"><option value="cover">裁掉邊緣，畫面填滿</option><option value="contain">加黑邊，完整保留</option></select></div></details>
 <small>合成時請保持在這個畫面。主影片會保留聲音，浮水印影片不會有聲音。</small></section>
-<aside><h2>選主影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*">
-<label for="volume">音量 <output id="volumeText">100%</output></label><input id="volume" type="range" min="0" max="100" step="5" value="100">
-<hr><h2>加浮水印 <small id="layerCount"></small></h2><label for="fileB">加入圖片、影片或 GIF（可多選）</label><input id="fileB" type="file" multiple accept="image/*,video/*,.gif"><div class="buttons"><button id="addText">＋ 加文字</button></div><small id="limitNotice" role="status"></small>
-<details id="unifyPanel" class="unify adv" hidden><summary>一次調整全部浮水印</summary>
-<small>拖動滑桿，所有浮水印會一起改變。大小不會改到文字。</small>
-<label for="unifyOpacity">透明度 <output id="unifyOpacityText">65%</output></label><input id="unifyOpacity" type="range" min="0" max="100" value="65">
+<aside><h2>選擇影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*">
+<label for="volume">主影片音量 <output id="volumeText">100%</output></label><input id="volume" type="range" min="0" max="100" step="5" value="100">
+<small>預覽時即時生效；合成時會重新處理音軌。0% 為靜音，成品不會有聲音。</small><hr><h2>浮水印 <small id="layerCount"></small></h2><label for="fileB">加入圖片、影片或 GIF（可多選）</label><input id="fileB" type="file" multiple accept="image/*,video/*,.gif"><div class="buttons"><button id="addText">＋ 加文字</button></div><small id="limitNotice" role="status"></small><details id="unifyPanel" class="unify" hidden open><summary>統一調整全部浮水印</summary>
+<small>拖動下面的滑桿，會同時套用到所有浮水印，之後仍可到各浮水印個別微調。大小只套用到圖片、影片、GIF，文字請在文字圖層內調整。</small>
+<label for="unifyOpacity">透明程度 <output id="unifyOpacityText">65%</output></label><input id="unifyOpacity" type="range" min="0" max="100" value="65">
 <label for="unifySize">大小 <output id="unifySizeText">50%</output></label><input id="unifySize" type="range" min="5" max="100" value="50">
 <label for="unifySpeed">移動快慢 <output id="unifySpeedText">1×</output></label><input id="unifySpeed" type="range" min=".25" max="5" step=".25" value="1">
 </details>
-<div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small> <button id="resetSettings" type="button">清除已儲存的設定</button></footer></main>
-<template id="mediaTemplate"><label for="mode">移動方式</label><select id="mode"><option value="bounce">彈跳</option><option value="horizontal">左右移動</option><option value="vertical">上下移動</option><option value="orbit">繞圈圈</option><option value="fixed" selected>不移動</option></select>
+<div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small></footer></main>
+<template id="mediaTemplate"><label for="mode">移動方式</label><select id="mode"><option value="bounce">彈跳反彈</option><option value="horizontal">左右移動</option><option value="vertical">上下移動</option><option value="orbit">繞圈移動</option><option value="fixed" selected>不移動</option></select>
+<label for="opacity">透明程度 <output id="alphaText"></output></label><input id="opacity" type="range" min="0" max="100" value="65">
 <label for="size">大小 <output id="sizeText"></output></label><input id="size" type="range" min="5" max="100" value="50">
-<label for="opacity">透明度 <output id="alphaText"></output></label><input id="opacity" type="range" min="0" max="100" value="65">
-<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1">
-<details class="adv" id="cropDetails"><summary>✂️ 裁切（只留下想要的部分）</summary>
-<small>用手指拖曳白框的邊，白框外面的會被裁掉。拖曳框裡面可以移動位置。</small>
+<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1"><hr><label>裁切素材：拖曳白框邊緣，或拖曳框內移動 <output id="cropText"></output></label>
 <div id="cropWrap" class="cropWrap"><canvas id="cropView" width="1" height="1"></canvas><div id="cropRect" class="cropRect"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-<small>裁切範圍：<output id="cropText"></output></small> <button type="button" id="cropReset">重設裁切</button>
+<button type="button" id="cropReset">重設裁切</button>
 <input id="cropTop" type="range" min="0" max="90" step="0.5" value="0" hidden>
 <input id="cropBottom" type="range" min="0" max="90" step="0.5" value="0" hidden>
 <input id="cropLeft" type="range" min="0" max="90" step="0.5" value="0" hidden>
-<input id="cropRight" type="range" min="0" max="90" step="0.5" value="0" hidden></details>
-<details class="adv"><summary>🎨 去掉背景顏色</summary><label><input id="keyEnabled" type="checkbox"> 開啟去背</label>
-<div id="keyOptions" hidden><small>開啟後，點一下圖片上要去掉的顏色，也可以自己選顏色。</small>
+<input id="cropRight" type="range" min="0" max="90" step="0.5" value="0" hidden>
+<hr><label><input id="keyEnabled" type="checkbox"> 移除背景色</label>
+<div id="keyOptions" hidden><small>開啟後，點圖片選背景色，也可以自己選顏色。</small>
 <canvas id="sample" width="1" height="1" style="display:block;width:auto;height:auto;max-width:100%;max-height:140px;object-fit:fill;touch-action:manipulation;cursor:crosshair;margin-top:10px" aria-label="點圖片選擇要移除的顏色"></canvas>
-<small id="keyInfo" role="status"></small><label for="keyColor">要去掉的顏色</label><input type="color" id="keyColor" value="#00ff00">
+<small id="keyInfo" role="status"></small><label for="keyColor">要移除的顏色</label><input type="color" id="keyColor" value="#00ff00">
 <label for="tolerance">顏色範圍 <output id="tolText"></output></label><input type="range" id="tolerance" min="0" max="100" value="20">
-<label for="feather">邊緣平滑 <output id="softText"></output></label><input type="range" id="feather" min="0" max="50" value="8"></div></details>
-<details class="adv"><summary>🔁 平鋪滿版（防盜用）</summary><label><input id="tileOn" type="checkbox"> 開啟平鋪</label>
-<div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
-<label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div></details></template><template id="textTemplate"><label for="caption">輸入文字</label><textarea id="caption" rows="2" maxlength="240" placeholder="打字後，文字就會出現在影片上"></textarea>
-<div class="buttons"><button type="button" id="insertDate">＋日期</button><button type="button" id="insertTime">＋時間</button></div>
-<div id="textOptions" hidden><label for="textMode">移動方式</label><select id="textMode"></select>
+<label for="feather">邊緣平滑 <output id="softText"></output></label><input type="range" id="feather" min="0" max="50" value="8"></div></template><template id="textTemplate"><label for="caption">輸入文字</label><textarea id="caption" rows="2" maxlength="240" placeholder="輸入後就會顯示"></textarea>
+<div id="textOptions" hidden><label for="textMode">文字移動方式</label><select id="textMode"></select>
 <label for="textColor">文字顏色</label><input type="color" id="textColor" value="#ffffff">
 <label for="textSize">文字大小 <output id="textSizeOut"></output></label><input type="range" id="textSize" min="2" max="22" value="7">
-<label for="textOpacity">透明度 <output id="textAlphaOut"></output></label><input type="range" id="textOpacity" min="0" max="100" value="100">
-<label for="textSpeed">移動快慢 <output id="textSpeedOut"></output></label><input type="range" id="textSpeed" min=".25" max="5" step=".25" value="1">
-<details class="adv"><summary>🖋️ 文字樣式（字型、外框、陰影、底色）</summary>
-<label for="textFont">字型</label><select id="textFont"><option value="system">預設</option><option value="sans">黑體</option><option value="serif">明體（宋體）</option><option value="round">圓體</option><option value="kai">楷體（手寫感）</option><option value="mono">等寬字</option></select>
-<label for="textStrokeColor">外框顏色</label><input type="color" id="textStrokeColor" value="#171422">
-<label for="textStroke">外框粗細 <output id="textStrokeOut"></output></label><input type="range" id="textStroke" min="0" max="20" step="0.5" value="7.5">
-<label><input type="checkbox" id="textShadow"> 加陰影</label>
-<label><input type="checkbox" id="textBgOn"> 加底色</label>
-<label for="textBgColor">底色顏色</label><input type="color" id="textBgColor" value="#000000">
-<label for="textBgAlpha">底色透明度 <output id="textBgOut"></output></label><input type="range" id="textBgAlpha" min="0" max="100" value="55"></details>
-<details class="adv"><summary>🔁 平鋪滿版（防盜用）</summary><label><input id="tileOn" type="checkbox"> 開啟平鋪</label>
-<div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
-<label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div></details>
-</div></template><script>
+<label for="textOpacity">文字透明程度 <output id="textAlphaOut"></output></label><input type="range" id="textOpacity" min="0" max="100" value="100">
+<label for="textSpeed">文字移動快慢 <output id="textSpeedOut"></output></label><input type="range" id="textSpeed" min=".25" max="5" step=".25" value="1"></div></template><script>
 // (c) Dean McNamee <dean@gmail.com>, 2013.
 //
 // https://github.com/deanm/omggif
@@ -1083,75 +1056,6 @@ function updateLoading(){
 setInterval(updateLoading,200);
 const say=text=>{$('status').textContent=text};
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-let exportStamp=null;
-const textFonts={
- system:'system-ui,sans-serif',
- sans:'"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",sans-serif',
- serif:'"Songti TC","Noto Serif TC","PMingLiU","Source Han Serif TC",serif',
- round:'"Yuanti TC","Hiragino Maru Gothic ProN","PingFang TC","Microsoft JhengHei",sans-serif',
- kai:'"Kaiti TC","BiauKai","DFKai-SB","Noto Serif TC",serif',
- mono:'ui-monospace,Menlo,Consolas,monospace'
-};
-// 文字中的 {日期}、{時間} 會換成合成當下的日期與時間（一次匯出內固定不變）。
-function expandTokens(text){
- const d=exportStamp||new Date(),p=n=>String(n).padStart(2,'0');
- return text.replace(/\{日期\}/g,d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())).replace(/\{時間\}/g,p(d.getHours())+':'+p(d.getMinutes()));
-}
-function roundedRect(c,x,y,w,h,r){
- c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
-}
-// ---- 記住設定：存在這支手機的瀏覽器裡（不含影片檔案本身） ----
-const SETTINGS_KEY='wm.settings.v1';
-let savedSettings=null;
-try{savedSettings=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null')}catch{}
-const globalSettingIds=['resolution','exportSpeed','aspect','aspectFit','volume','unifyOpacity','unifySize','unifySpeed'];
-function layerSnapshot(layer){
- const controls={};
- for(const [key,el] of layer.nodes){
-  if(!el.matches||!el.matches('input,select,textarea')||el.type==='file')continue;
-  controls[key]=el.type==='checkbox'?el.checked:el.value;
- }
- return {controls,anchor:{...layer.anchor},bounce:{...layer.bounce}};
-}
-function applySnapshot(layer,snap){
- if(!snap)return;
- for(const [key,value] of Object.entries(snap.controls||{})){
-  const el=layer.control(key);
-  if(!el||el.type==='file')continue;
-  if(el.type==='checkbox')el.checked=!!value;else el.value=value;
- }
- Object.assign(layer.anchor,snap.anchor||{});Object.assign(layer.bounce,snap.bounce||{});
- layer.updateControls();
-}
-function saveSettings(){
- try{
-  const data={global:{},texts:[],media:{...(savedSettings?.media||{})},savedAt:Date.now()};
-  for(const id of globalSettingIds)data.global[id]=$(id).value;
-  for(const layer of layers){
-   if(layer.isText)data.texts.push(layerSnapshot(layer));
-   else if(layer.fileKey)data.media[layer.fileKey]=layerSnapshot(layer);
-  }
-  const keys=Object.keys(data.media);
-  if(keys.length>40)for(const key of keys.slice(0,keys.length-40))delete data.media[key];
-  localStorage.setItem(SETTINGS_KEY,JSON.stringify(data));
-  savedSettings=data;
- }catch{}
-}
-function restoreSettings(){
- if(!savedSettings)return;
- for(const [id,value] of Object.entries(savedSettings.global||{})){
-  const el=$(id);
-  if(el&&value!=null)el.value=value;
- }
- $('volumeText').textContent=Math.round(volumeValue()*100)+'%';
- for(const [id,unit] of [['unifyOpacity','%'],['unifySize','%'],['unifySpeed','×']])$(id+'Text').value=$(id).value+unit;
- for(const snap of savedSettings.texts||[]){
-  if(layers.length>=maxLayers)break;
-  addLayer();
-  const layer=layers[layers.length-1];
-  applySnapshot(layer,snap);
- }
-}
 function videos(){return layers.map(layer=>layer.video).filter(Boolean)}
 function refresh(){
  const ready=hasMainFrame();
@@ -1160,7 +1064,7 @@ function refresh(){
  $('unifyOpacity').disabled=$('unifySize').disabled=$('unifySpeed').disabled=busy;
  $('render').disabled=busy||!ready||!canExport()||!layers.some(l=>l.ready())||layers.some(l=>l.pending||l.unavailable());
  $('timeline').disabled=busy||!ready||!valid(a); $('cancel').hidden=!busy;
- $('resolution').disabled=$('exportSpeed').disabled=$('aspect').disabled=$('aspectFit').disabled=$('fileA').disabled=busy;
+ $('resolution').disabled=$('exportSpeed').disabled=$('fileA').disabled=busy;
  $('fileB').disabled=$('addText').disabled=busy||layers.length>=maxLayers;
  $('layerCount').textContent=layers.length+' / '+maxLayers;
  for(const layer of layers)layer.lock(busy);
@@ -1259,7 +1163,7 @@ function addLayer(file=null){
   updateSizeRange(){
    if(isText||!overlayReady())return;
    const size=$('size');
-   const base=frameBase();size.max=mediaGeometry(base.w,base.h).maxPercent;
+   size.max=mediaGeometry(a.videoWidth,a.videoHeight).maxPercent;
    $('sizeText').value=size.value+'%';
   },
   lock(locked){controls.disabled=locked;$(isText?'textSpeed':'speed').disabled=$(isText?'textMode':'mode').value==='fixed'},
@@ -1295,60 +1199,18 @@ function addLayer(file=null){
    if(gif)gif.at(mediaTime);
    layer.updateCropView?.();
    const {w,h}=mediaGeometry(W,H);
-    const alpha=Number($('opacity').value)/100;
-    if($('tileOn').checked){
-     // 平鋪：整個畫面重複排列、固定不移動。
-     const tw=Math.max(1,Math.round(w)),th=Math.max(1,Math.round(h));
-     if(tileCanvas.width!==tw)tileCanvas.width=tw;
-     if(tileCanvas.height!==th)tileCanvas.height=th;
-     tileCtx.clearRect(0,0,tw,th);
-     drawWatermarkTo(tileCtx,0,0,tw,th);
-     ctx.save();ctx.globalAlpha=alpha;tileDraw(w,h,(x,y)=>ctx.drawImage(tileCanvas,x,y,w,h));ctx.restore();
-     return;
-    }
-    const box=place(w,h,$('mode').value,$('speed').value,mediaTime);
-    ctx.save();ctx.globalAlpha=alpha;
-    drawWatermarkTo(ctx,box.x,box.y,w,h);
-    ctx.restore();
+   const box=place(w,h,$('mode').value,$('speed').value,mediaTime);
+   ctx.save();ctx.globalAlpha=Number($('opacity').value)/100;
+   if(exportFrame&&(!$('keyEnabled').checked||blocked))drawCropped(ctx,box.x,box.y,w,h);
+   else{const source=watermark(w,h);if(source===overlay)drawCropped(ctx,box.x,box.y,w,h);else ctx.drawImage(source,box.x,box.y,w,h)}
+   ctx.restore();
   }
  };
  layers.push(layer);
  layer.isText=isText;layer.control=$;layer.updateControls=updateControls;
- layer.nodes=nodes;layer.anchor=anchor;layer.bounce=bounce;
- layer.fileKey=file?file.name+'|'+file.size:null;
- // 媒體圖層：再次加入同一個檔案時，還原上次的設定（位置、大小、裁切、顯示時段…）。
- if(file&&savedSettings?.media?.[layer.fileKey]){const snap=savedSettings.media[layer.fileKey];queueMicrotask(()=>{applySnapshot(layer,snap);draw();refresh()})}
  let loadError=false;
  const keyed=document.createElement('canvas'),keyCtx=keyed.getContext('2d',{willReadFrequently:true});
  const cropTmp=document.createElement('canvas');
- const tileCanvas=document.createElement('canvas'),tileCtx=tileCanvas.getContext('2d');
- const textTile=document.createElement('canvas');
- // 平鋪：以畫面中心為軸旋轉，交錯排列；數量上限約 300 個。
- function tileDraw(w,h,drawOne){
-  const gap=Number($('tileGap').value)/100,angle=Number($('tileAngle').value)*Math.PI/180;
-  const W=canvas.width,H=canvas.height,diag=Math.hypot(W,H);
-  let stepX=Math.max(2,w*(1+gap)),stepY=Math.max(2,h*(1+gap));
-  let nx=Math.ceil(diag/stepX/2)+1,ny=Math.ceil(diag/stepY/2)+1;
-  const count=(2*nx+1)*(2*ny+1);
-  if(count>300){const f=Math.sqrt(count/300);stepX*=f;stepY*=f;nx=Math.ceil(diag/stepX/2)+1;ny=Math.ceil(diag/stepY/2)+1}
-  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(angle);
-  for(let j=-ny;j<=ny;j++)for(let i=-nx;i<=nx;i++)drawOne(i*stepX+((j&1)?stepX/2:0)-w/2,j*stepY-h/2);
-  ctx.restore();
- }
- function drawWatermarkTo(target,x,y,w,h){
-  if(exportFrame&&(!$('keyEnabled').checked||blocked))drawCropped(target,x,y,w,h);
-  else{const source=watermark(w,h);if(source===overlay)drawCropped(target,x,y,w,h);else target.drawImage(source,x,y,w,h)}
- }
- if(isText){
-  const insertToken=token=>{
-   const box=$('caption'),start=box.selectionStart??box.value.length,end=box.selectionEnd??start;
-   box.value=box.value.slice(0,start)+token+box.value.slice(end);
-   box.selectionStart=box.selectionEnd=start+token.length;
-   box.dispatchEvent(new Event('input',{bubbles:true}));
-  };
-  $('insertDate').onclick=()=>insertToken('{日期}');
-  $('insertTime').onclick=()=>insertToken('{時間}');
- }
  if(!isText){
   const wrap=$('cropWrap'),view=$('cropView'),viewCtx=view.getContext('2d'),rect=$('cropRect');
   let drawnAt=0,drawnStatic=false;
@@ -1356,7 +1218,7 @@ function addLayer(file=null){
    if(busy||!overlayReady())return;
    const dynamic=!!layer.video||!!gif;
    if(!force){
-    if(wrap.offsetParent===null)return;
+    if(!panel.open)return;
     if(dynamic&&performance.now()-drawnAt<120)return;
     if(!dynamic&&drawnStatic)return;
    }
@@ -1371,7 +1233,6 @@ function addLayer(file=null){
    rect.style.inset=cropValue('cropTop')+'% '+cropValue('cropRight')+'% '+cropValue('cropBottom')+'% '+cropValue('cropLeft')+'%';
   };
   panel.addEventListener('toggle',()=>{if(panel.open)layer.updateCropView(true)});
-  $('cropDetails').addEventListener('toggle',()=>{if($('cropDetails').open)layer.updateCropView(true)});
   const setCrop=(key,value)=>{
    const input=$(key),next=Math.max(0,Math.min(90,Math.round(value*2)/2));
    if(Number(input.value)===next)return false;
@@ -1548,58 +1409,30 @@ function place(w,h,mode,speed,mediaTime){
  return layer.box={x:x*(canvas.width-w),y:y*(canvas.height-h),w,h};
 }
 function drawText(W,H,mediaTime){
- const lines=expandTokens($('caption').value.trim()).split(/\r?\n/);
- const family=textFonts[$('textFont').value]||textFonts.system;
+ const lines=$('caption').value.trim().split(/\r?\n/);
  const font=Math.min(Math.min(W,H)*$('textSize').value/100,H/(1.5*lines.length));
- ctx.save();ctx.font='700 '+font+'px '+family;ctx.textBaseline='middle';ctx.textAlign='center';
+ ctx.save();ctx.font='700 '+font+'px system-ui,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
  const pad=font*.16,step=font*1.22;
  const w=Math.min(W,Math.max(...lines.map(line=>ctx.measureText(line).width))+2*pad);
  const h=Math.min(H,lines.length*step+pad);
- const tile=$('tileOn').checked;
- const box=tile?{x:0,y:0}:place(w,h,$('textMode').value,$('textSpeed').value,mediaTime);
- const paintBlock=(c,x0,y0)=>{
-  c.save();
-  c.font='700 '+font+'px '+family;c.textBaseline='middle';c.textAlign='center';c.lineJoin='round';
-  if($('textBgOn').checked){
-   c.save();c.globalAlpha*=$('textBgAlpha').value/100;c.fillStyle=$('textBgColor').value;
-   roundedRect(c,x0,y0,w,h,font*.22);c.fill();c.restore();
-  }
-  const strokeWidth=font*$('textStroke').value/100;
-  c.fillStyle=$('textColor').value;c.strokeStyle=$('textStrokeColor').value;c.lineWidth=strokeWidth;
-  if($('textShadow').checked){c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=font*.14;c.shadowOffsetX=font*.05;c.shadowOffsetY=font*.06}
-  for(const [index,line] of lines.entries()){
-   const x=x0+w/2,y=y0+pad/2+(index+.5)*step;
-   if(strokeWidth>0)c.strokeText(line,x,y,w-2*pad);
-   c.fillText(line,x,y,w-2*pad);
-  }
-  c.restore();
- };
- ctx.globalAlpha=$('textOpacity').value/100;
- if(tile){
-  const tw=Math.max(1,Math.ceil(w)),th=Math.max(1,Math.ceil(h));
-  if(textTile.width!==tw)textTile.width=tw;
-  if(textTile.height!==th)textTile.height=th;
-  const tctx=textTile.getContext('2d');tctx.clearRect(0,0,tw,th);
-  paintBlock(tctx,0,0);
-  tileDraw(w,h,(x,y)=>ctx.drawImage(textTile,x,y));
- }else paintBlock(ctx,box.x,box.y);
+ const box=place(w,h,$('textMode').value,$('textSpeed').value,mediaTime);
+ ctx.globalAlpha=$('textOpacity').value/100;ctx.fillStyle=$('textColor').value;ctx.strokeStyle='#171422';ctx.lineWidth=font*.075;ctx.lineJoin='round';
+ for(const [index,line] of lines.entries()){
+  const x=box.x+w/2,y=box.y+pad/2+(index+.5)*step;
+  ctx.strokeText(line,x,y,w-2*pad);ctx.fillText(line,x,y,w-2*pad);
+ }
  ctx.restore();
 }
  function updateControls(){
   if(isText){
    $('textOptions').hidden=!layer.ready();title();
    $('textSizeOut').value=$('textSize').value+'%';$('textAlphaOut').value=$('textOpacity').value+'%';$('textSpeedOut').value=$('textSpeed').value+'×';
-   $('textStrokeOut').value=$('textStroke').value+'%';$('textBgOut').value=$('textBgAlpha').value+'%';
   }else{
    $('keyOptions').hidden=!$('keyEnabled').checked;
    $('alphaText').value=$('opacity').value+'%';$('sizeText').value=$('size').value+'%';$('speedText').value=$('speed').value+'×';
    $('cropText').value='上'+(+$('cropTop').value)+' 下'+(+$('cropBottom').value)+' 左'+(+$('cropLeft').value)+' 右'+(+$('cropRight').value);
    layer.syncCropRect?.();
    $('tolText').value=$('tolerance').value+'%';$('softText').value=$('feather').value+'%';
-  }
-  {
-   $('tileOptions').hidden=!$('tileOn').checked;
-   $('tileGapText').value=$('tileGap').value+'%';$('tileAngleText').value=$('tileAngle').value+'°';
   }
  }
  controls.oninput=e=>{
@@ -1685,7 +1518,7 @@ function draw(timeOrEvent){
   $('timeline').value=mediaTime;$('clock').value=time(mediaTime)+' / '+(valid(a)?time(a.duration):'—');lastUiTime=mediaTime;
  }
  if(!layers.some(l=>l.ready())){canvas.hidden=true;return}
- drawMainPreview();canvas.hidden=false;
+ ctx.drawImage(a,0,0,canvas.width,canvas.height);canvas.hidden=false;
  for(const layer of layers)layer.paint(canvas.width,canvas.height,mediaTime);
  captureTrack?.requestFrame();
 }
@@ -1751,76 +1584,20 @@ function scheduleDraw(){
  else frameId=requestAnimationFrame(next);
 }
 function pause(){stopDrawing();a.pause();videos().forEach(v=>v.pause());refresh()}
-const aspectRatio=()=>{const v=$('aspect').value;return v==='original'?0:Number(v)};
-// 輸出畫面的基準尺寸：原片比例，或依選擇的比例（填滿＝裁切邊緣、保留全片＝加黑邊）。
-function frameBase(){
- const vw=a.videoWidth,vh=a.videoHeight,ratio=aspectRatio(),ra=vw/vh;
- if(!ratio||Math.abs(ratio-ra)<.005)return {w:vw,h:vh};
- const contain=$('aspectFit').value==='contain';
- let w,h;
- if(contain){if(ratio>ra){h=vh;w=vh*ratio}else{w=vw;h=vw/ratio}}
- else{if(ratio>ra){w=vw;h=vw/ratio}else{h=vh;w=vh*ratio}}
- return {w:Math.max(2,Math.round(w)),h:Math.max(2,Math.round(h))};
-}
-function canvasSize(exporting){
- const base=frameBase();
- const limit={720:[1280,720],1080:[1920,1080]}[$('resolution').value];
- const scale=exporting?(limit?Math.min(1,limit[0]/Math.max(base.w,base.h),limit[1]/Math.min(base.w,base.h)):1):Math.min(1,1280/Math.max(base.w,base.h));
- const size=value=>scale===1&&!exporting?value:Math.max(2,2*Math.round(value*scale/2));
- return {w:size(base.w),h:size(base.h)};
-}
 function fitCanvas(){
  if(!a.videoWidth||!a.videoHeight)return;
- const {w,h}=canvasSize(busy);
+ const limit={720:[1280,720],1080:[1920,1080]}[$('resolution').value];
+ const scale=busy?(limit?Math.min(1,limit[0]/Math.max(a.videoWidth,a.videoHeight),limit[1]/Math.min(a.videoWidth,a.videoHeight)):1):Math.min(1,1280/Math.max(a.videoWidth,a.videoHeight));
+ const size=value=>scale===1&&!busy?value:Math.max(2,2*Math.round(value*scale/2));
+ const w=size(a.videoWidth),h=size(a.videoHeight);
  if(canvas.width!==w)canvas.width=w;
  if(canvas.height!==h)canvas.height=h;
 }
-function applyFrameRatio(){
- if(!a.videoWidth||!a.videoHeight)return;
- const f=frameBase();canvas.parentElement.style.setProperty('--ratio',f.w/f.h);
-}
-// 預覽時把主影片畫到畫布上（依比例設定填滿或加黑邊）。
-function drawMainPreview(){
- const vw=a.videoWidth,vh=a.videoHeight,W=canvas.width,H=canvas.height;
- if(!aspectRatio()){ctx.drawImage(a,0,0,W,H);return}
- const contain=$('aspectFit').value==='contain';
- const k=contain?Math.min(W/vw,H/vh):Math.max(W/vw,H/vh),w=vw*k,h=vh*k;
- ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.drawImage(a,(W-w)/2,(H-h)/2,w,h);
-}
-t=>{t=Math.max(0,Math.round(t));return t>=60?Math.floor(t/60)+' 分 '+(t%60)+' 秒':t+' 秒'};
-
-const fmtDuration=t=>{t=Math.max(0,Math.round(t));return t>=60?Math.floor(t/60)+' 分 '+(t%60)+' 秒':t+' 秒'};
-// 預估合成時間與檔案大小：用上次實測速度，沒有紀錄時用初估值。
-// 輸出設定收合時，在標題旁顯示目前的選擇；沒選比例時隱藏「多出來的部分怎麼辦」。
-function updateExportSummary(){
- const res={original:'最清楚',1080:'1080p',720:'720p'}[$('resolution').value];
- const fps=$('exportSpeed').value==='fast'?'30FPS':'原FPS';
- const ratio=$('aspect').value==='original'?'原比例':$('aspect').selectedOptions[0].textContent.split('（')[0];
- $('exportSummary').textContent='（'+res+' · '+fps+' · '+ratio+'）';
- $('fitRow').hidden=$('aspect').value==='original';
-}
-function updateEstimate(){
- updateExportSummary();
- const el=$('estimate');
- if(busy||!hasMainFrame()||!valid(a)){el.textContent='';return}
- const secs=a.duration,size=canvasSize(true);
- let speed=NaN;
- try{speed=Number(localStorage.getItem('wm.speed.'+$('exportSpeed').value+'.'+$('resolution').value))}catch{}
- const known=Number.isFinite(speed)&&speed>0;
- if(!known)speed={original:.3,1080:.6,720:.6}[$('resolution').value]||.5;
- const mb=(8e6+(Number($('volume').value)>0?128e3:0))*secs/8/1048576;
- el.textContent='預估：輸出 '+size.w+'×'+size.h+' · 影片 '+fmtDuration(secs)+' · 合成約 '+fmtDuration(secs/speed)+' · 檔案約 '+(mb>=1024?(mb/1024).toFixed(1)+' GB':Math.round(mb)+' MB')+(known?'（依上次速度）':'（初估）');
-}
-setInterval(updateEstimate,500);
-for(const id of ['aspect','aspectFit'])$(id).onchange=()=>{
- if(busy)return;
- fitCanvas();applyFrameRatio();for(const layer of layers)layer.updateSizeRange();draw();refresh();
-};
 function mediaLoaded(){
  if(a.videoWidth&&a.videoHeight){
   fitCanvas();
   for(const layer of layers)layer.updateSizeRange();
-  applyFrameRatio();
+  canvas.parentElement.style.setProperty('--ratio',a.videoWidth/a.videoHeight);
   if(valid(a))$('timeline').max=a.duration;
  }
  draw();refresh();
@@ -1830,7 +1607,7 @@ function mediaLoaded(){
 $('fileA').onchange=()=>{
  const file=$('fileA').files[0];if(!file)return;
  resetExport();
-pause();clearTimeout(firstFrameTimer);
+ pause();clearTimeout(firstFrameTimer);
  if(frameCallback!=null)a.cancelVideoFrameCallback?.(frameCallback);
  const old=mainUrl;
  mainUrl=URL.createObjectURL(file);
@@ -1921,7 +1698,6 @@ async function start(){
 }
 $('play').onclick=async()=>{
  if(!a.paused){pause();return}
- if(volumeValue()!==1&&!audio){ensureAudioGraph();volumeGain.gain.value=volumeValue()}
  audio?.resume?.().catch(()=>{});
  try{if(a.ended)await seek(a,0);await Promise.all(videos().filter(valid).map(v=>seek(v,a.currentTime%v.duration)));await start()}catch{abort('無法播放，請重新選擇影片。')}
 };
@@ -1958,7 +1734,7 @@ function waitForForeground(session){
  if(!document.hidden||session!==screenSession)return Promise.resolve();
  return new Promise(resolve=>{session.resume=()=>{session.resume=null;resolve()}});
 }
-function cleanup(){exportStamp=null;if(monitorGain)monitorGain.gain.value=1;endScreenSession();captureTrack=null;pause();if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;recorder=null;busy=false;fitCanvas();draw();refresh()}
+function cleanup(){if(monitorGain)monitorGain.gain.value=1;endScreenSession();captureTrack=null;pause();if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;recorder=null;busy=false;fitCanvas();draw();refresh()}
 function abort(message){
  discarded=true;endScreenSession();pause();say(message);
  if(preciseJob){preciseJob.cancelled=true;return}
@@ -2041,7 +1817,7 @@ function publishMp4(parts){
     if(shareable)navigator.share({files:[exportedFile]}).catch(()=>{});
 }
 $('render').onclick=async()=>{
- pause();busy=true;discarded=false;exportStamp=new Date();refresh();say('正在準備匯出…');
+ pause();busy=true;discarded=false;refresh();say('正在準備匯出…');
  const session={lock:null,pending:false,resume:null};
  screenSession=session;void keepScreenOn(session);
  try{
@@ -2061,17 +1837,11 @@ $('render').onclick=async()=>{
      if(document.hidden)await waitForForeground(session);check();
      if(videoLayers.length){await Promise.all(videoLayers.map(layer=>layer.prepareFrame(t)));check()}
      ctx.save();
-      try{
-       ctx.imageSmoothingQuality='high';
-       if(aspectRatio()){
-        // 指定比例：先塗黑，再依「填滿／保留全片」把主影片放進畫面。
-        ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
-        frame.drawWithFit(ctx,{fit:$('aspectFit').value==='contain'?'contain':'cover'});
-       }else{
-        ctx.globalCompositeOperation='copy';
-        frame.drawWithFit(ctx,{fit:'contain'});
-       }
-      }finally{ctx.restore()}
+     try{
+      ctx.globalCompositeOperation='copy';
+      ctx.imageSmoothingQuality='high';
+      frame.drawWithFit(ctx,{fit:'contain'});
+     }finally{ctx.restore()}
      for(const layer of layers)layer.paint(canvas.width,canvas.height,t);
      const percent=Math.min(99,Math.floor(100*t/a.duration));
      if(percent!==progress){progress=percent;const speed=t/Math.max(.001,(performance.now()-started)/1000);say('逐格合成 '+percent+'%'+(percent>0&&Number.isFinite(a.duration)?' · '+speed.toFixed(1)+'× · 約剩 '+Math.max(0,Math.round((a.duration-t)/speed))+' 秒':''))}
@@ -2080,9 +1850,7 @@ $('render').onclick=async()=>{
      say('影格已完成，正在封裝 MP4…');
      await new Promise(resolve=>setTimeout(resolve,0));
     },{fast:$('exportSpeed').value==='fast',bitrate:8000000,gain:Number($('volume').value)/100,onAudioNote:text=>{document.getElementById('limitNotice').textContent=text}});
-    check();
-     try{localStorage.setItem('wm.speed.'+$('exportSpeed').value+'.'+$('resolution').value,String(a.duration/Math.max(.5,(performance.now()-started)/1000)))}catch{}
-     publishMp4([data]);preciseJob=null;cleanup();return;
+    check();publishMp4([data]);preciseJob=null;cleanup();return;
    }catch(error){
     await Promise.allSettled(videoLayers.map(layer=>layer.finishFrames()));preciseJob=null;
     if(job.cancelled){cleanup();return}
@@ -2109,18 +1877,7 @@ $('render').onclick=async()=>{
   $('album').hidden=$('save').hidden=true;recorder.start(1000);captureTrack?.requestFrame();say('正在以相容模式即時匯出，請保持分頁在前景。');await start();
  }catch(error){console.error(error);abort('無法完成 MP4 編碼'+(error&&error.message&&error.message!=='cancelled'?'（'+error.message+'）':'')+'，請用支援 MP4 匯出的瀏覽器重試。')}
 };
-$('resetSettings').onclick=()=>{
- if(!confirm('清除已儲存的設定後，頁面會重新載入。要繼續嗎？'))return;
- try{localStorage.removeItem(SETTINGS_KEY)}catch{}
- savedSettings=null;
- // 避免重新載入前又被自動儲存寫回
- busy=true;location.reload();
-};
-restoreSettings();
 draw();refresh();
-setInterval(()=>{if(!busy)saveSettings()},2000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSettings()});
-addEventListener('pagehide',saveSettings);
 const offlineStatus=$('offlineStatus');
 if(location.protocol==='file:'||location.protocol==='content:'){
  offlineStatus.textContent='離線處理 · 不會上傳網路';
