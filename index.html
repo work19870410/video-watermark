@@ -37,12 +37,22 @@ button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weigh
 .cropRect i:nth-child(7){left:-8px;top:50%;margin-top:-7px}.cropRect i:nth-child(8){right:-8px;top:50%;margin-top:-7px}
 .unify{margin:10px 0;padding:10px 12px;border:1px solid #3b4658;border-radius:10px}
 .unify summary{font-weight:700;cursor:pointer}
+.kfList{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;min-height:24px}
+.kfItem{display:inline-flex;border:1px solid #3b4658;border-radius:8px;overflow:hidden}
+.kfItem button{border:0;border-radius:0;padding:6px 9px;min-height:0}
+.kfEmpty{color:#9aa7ba;font-size:13px}
 </style><main><header><h1>影片合成浮水印</h1></header>
 <div id="loadBar" role="progressbar" aria-live="polite" hidden><div class="head"><span id="loadText"></span><span id="loadPct"></span></div><div class="track"><div class="fill" id="loadFill"></div></div></div>
 <div class="layout"><section><h2>合成預覽</h2><div class="stage"><video id="a" playsinline preload="auto"></video><canvas hidden id="frame" width="640" height="360"></canvas><small id="empty">先選擇主影片</small></div>
 <small>用手指拖曳浮水印。彈跳模式下，拖曳的位置就是彈跳起點（請先把進度拉到 0:00）；其他移動方式拖曳後會變成固定位置。</small><label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
+<label for="trimStart">修剪影片：開始 <output id="trimStartText">0:00.0</output></label><input id="trimStart" type="range" min="0" max="1" step=".1" value="0" disabled>
+<label for="trimEnd">修剪影片：結束 <output id="trimEndText">0:00.0</output></label><input id="trimEnd" type="range" min="0" max="1" step=".1" value="1" disabled>
+<div class="buttons"><button id="trimSetStart" type="button" disabled>開始＝目前畫面</button><button id="trimSetEnd" type="button" disabled>結束＝目前畫面</button><button id="trimReset" type="button" disabled>重設修剪</button></div>
 <label for="resolution">影片畫質</label><select id="resolution"><option value="original">原片畫質</option><option value="1080" selected>1080p</option><option value="720">720p</option></select>
 <label for="exportSpeed">FPS 設定</label><select id="exportSpeed"><option value="quality">原片 FPS</option><option value="fast" selected>30 FPS</option></select>
+<label for="aspect">畫面比例</label><select id="aspect"><option value="original">原片比例</option><option value="0.5625">9:16 直式</option><option value="0.8">4:5</option><option value="1">1:1 正方形</option><option value="1.7778">16:9 橫式</option></select>
+<label for="aspectFit">比例調整方式</label><select id="aspectFit"><option value="cover">填滿畫面（裁切邊緣）</option><option value="contain">保留全片（加黑邊）</option></select>
+<small id="estimate" role="status"></small>
 <div class="buttons"><button id="play" disabled>預覽影片</button><button class="primary" id="render" disabled>開始合成</button><button hidden id="cancel">取消</button><button id="album" hidden>存到相簿</button><a id="save" hidden>下載 MP4</a></div><small id="wakeStatus" role="status" hidden></small><p role="status" id="status">請先選主影片，再加入浮水印。</p>
 <small>合成時請保持在這個畫面。主影片會保留聲音，浮水印影片不會有聲音。</small></section>
 <aside><h2>選擇影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*">
@@ -53,11 +63,23 @@ button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weigh
 <label for="unifySize">大小 <output id="unifySizeText">50%</output></label><input id="unifySize" type="range" min="5" max="100" value="50">
 <label for="unifySpeed">移動快慢 <output id="unifySpeedText">1×</output></label><input id="unifySpeed" type="range" min=".25" max="5" step=".25" value="1">
 </details>
-<div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small></footer></main>
-<template id="mediaTemplate"><label for="mode">移動方式</label><select id="mode"><option value="bounce">彈跳反彈</option><option value="horizontal">左右移動</option><option value="vertical">上下移動</option><option value="orbit">繞圈移動</option><option value="fixed" selected>不移動</option></select>
+<div id="layers"></div></aside></div><footer style="margin-top:18px"><small id="offlineStatus" role="status"></small> <button id="resetSettings" type="button">清除已儲存的設定</button></footer></main>
+<template id="mediaTemplate"><label for="mode">移動方式</label><select id="mode"><option value="bounce">彈跳反彈</option><option value="horizontal">左右移動</option><option value="vertical">上下移動</option><option value="orbit">繞圈移動</option><option value="keyframes">關鍵格定位</option><option value="fixed" selected>不移動</option></select>
+<div id="kfBox" hidden><label>關鍵格定位：把影片拉到想要的時間，再拖曳浮水印到想要的位置，就會記錄一個定位點。定位點之間會自動移動。</label>
+<div id="kfList" class="kfList"></div>
+<div class="buttons"><button type="button" id="kfAdd">＋記錄目前位置</button><button type="button" id="kfClear">清除全部定位點</button></div>
+<label for="kfEase">移動曲線</label><select id="kfEase"><option value="smooth">平滑（慢進慢出）</option><option value="linear">等速</option></select></div>
+
 <label for="opacity">透明程度 <output id="alphaText"></output></label><input id="opacity" type="range" min="0" max="100" value="65">
 <label for="size">大小 <output id="sizeText"></output></label><input id="size" type="range" min="5" max="100" value="50">
-<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1"><hr><label>裁切素材：拖曳白框邊緣，或拖曳框內移動 <output id="cropText"></output></label>
+<label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1"><hr><label>顯示時段（佔影片長度） <output id="showText"></output></label>
+<label for="showFrom">開始</label><input id="showFrom" type="range" min="0" max="100" step="0.5" value="0">
+<label for="showTo">結束</label><input id="showTo" type="range" min="0" max="100" step="0.5" value="100">
+<label for="fade">淡入淡出 <output id="fadeText"></output></label><input id="fade" type="range" min="0" max="3" step="0.1" value="0">
+<hr><label><input id="tileOn" type="checkbox"> 平鋪整個畫面（防盜用）</label>
+<div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
+<label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div>
+<hr><label>裁切素材：拖曳白框邊緣，或拖曳框內移動 <output id="cropText"></output></label>
 <div id="cropWrap" class="cropWrap"><canvas id="cropView" width="1" height="1"></canvas><div id="cropRect" class="cropRect"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <button type="button" id="cropReset">重設裁切</button>
 <input id="cropTop" type="range" min="0" max="90" step="0.5" value="0" hidden>
@@ -70,11 +92,31 @@ button.removeLayer{background:#c62828;border-color:#ff7a7a;color:#fff;font-weigh
 <small id="keyInfo" role="status"></small><label for="keyColor">要移除的顏色</label><input type="color" id="keyColor" value="#00ff00">
 <label for="tolerance">顏色範圍 <output id="tolText"></output></label><input type="range" id="tolerance" min="0" max="100" value="20">
 <label for="feather">邊緣平滑 <output id="softText"></output></label><input type="range" id="feather" min="0" max="50" value="8"></div></template><template id="textTemplate"><label for="caption">輸入文字</label><textarea id="caption" rows="2" maxlength="240" placeholder="輸入後就會顯示"></textarea>
+<div class="buttons"><button type="button" id="insertDate">＋日期</button><button type="button" id="insertTime">＋時間</button></div>
 <div id="textOptions" hidden><label for="textMode">文字移動方式</label><select id="textMode"></select>
 <label for="textColor">文字顏色</label><input type="color" id="textColor" value="#ffffff">
+<label for="textFont">字型</label><select id="textFont"><option value="system">預設</option><option value="sans">黑體</option><option value="serif">明體（宋體）</option><option value="round">圓體</option><option value="kai">楷體（手寫感）</option><option value="mono">等寬字</option></select>
+<label for="textStrokeColor">描邊顏色</label><input type="color" id="textStrokeColor" value="#171422">
+<label for="textStroke">描邊粗細 <output id="textStrokeOut"></output></label><input type="range" id="textStroke" min="0" max="20" step="0.5" value="7.5">
+<label><input type="checkbox" id="textShadow"> 陰影</label>
+<label><input type="checkbox" id="textBgOn"> 文字底色</label>
+<label for="textBgColor">底色顏色</label><input type="color" id="textBgColor" value="#000000">
+<label for="textBgAlpha">底色透明程度 <output id="textBgOut"></output></label><input type="range" id="textBgAlpha" min="0" max="100" value="55">
 <label for="textSize">文字大小 <output id="textSizeOut"></output></label><input type="range" id="textSize" min="2" max="22" value="7">
 <label for="textOpacity">文字透明程度 <output id="textAlphaOut"></output></label><input type="range" id="textOpacity" min="0" max="100" value="100">
-<label for="textSpeed">文字移動快慢 <output id="textSpeedOut"></output></label><input type="range" id="textSpeed" min=".25" max="5" step=".25" value="1"></div></template><script>
+<label for="textSpeed">文字移動快慢 <output id="textSpeedOut"></output></label><input type="range" id="textSpeed" min=".25" max="5" step=".25" value="1">
+<div id="kfBox" hidden><label>關鍵格定位：把影片拉到想要的時間，再拖曳浮水印到想要的位置，就會記錄一個定位點。定位點之間會自動移動。</label>
+<div id="kfList" class="kfList"></div>
+<div class="buttons"><button type="button" id="kfAdd">＋記錄目前位置</button><button type="button" id="kfClear">清除全部定位點</button></div>
+<label for="kfEase">移動曲線</label><select id="kfEase"><option value="smooth">平滑（慢進慢出）</option><option value="linear">等速</option></select></div>
+<hr><label>顯示時段（佔影片長度） <output id="showText"></output></label>
+<label for="showFrom">開始</label><input id="showFrom" type="range" min="0" max="100" step="0.5" value="0">
+<label for="showTo">結束</label><input id="showTo" type="range" min="0" max="100" step="0.5" value="100">
+<label for="fade">淡入淡出 <output id="fadeText"></output></label><input id="fade" type="range" min="0" max="3" step="0.1" value="0">
+<hr><label><input id="tileOn" type="checkbox"> 平鋪整個畫面（防盜用）</label>
+<div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
+<label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div>
+</div></template><script>
 // (c) Dean McNamee <dean@gmail.com>, 2013.
 //
 // https://github.com/deanm/omggif
@@ -885,6 +927,8 @@ async function encode(file,canvas,composite,check,beforeFinalize,options={}){
   if(!track||!await track.canDecode())throw Error('無法逐格解碼');
   const {width,height}=canvas,bitrate=Number.isFinite(options.bitrate)&&options.bitrate>0?options.bitrate:Math.max(2e6,Math.min(options.fast?8e6:12e6,Math.round(width*height*(options.fast?5:8))));
   if(!await canEncodeVideo('avc',{width,height,bitrate}))throw Error('無法逐格編碼');
+  const trimStart=Number.isFinite(options.trimStart)&&options.trimStart>0?options.trimStart:0;
+  const trimEnd=Number.isFinite(options.trimEnd)?options.trimEnd:Infinity;
   const gain=Number.isFinite(options.gain)?Math.max(0,options.gain):1;
   let audio=await input.getPrimaryAudioTrack();
   if(audio&&gain===0)audio=null; // 靜音：成品不寫入音軌
@@ -907,20 +951,27 @@ async function encode(file,canvas,composite,check,beforeFinalize,options={}){
   audioSource=audio&&new EncodedAudioPacketSource(outputCodec);
   if(audioSource)output.addAudioTrack(audioSource);
   await output.start();
-    audioPackets=audio?new EncodedPacketSink(audio).packets():null;
+    const audioSink=audio?new EncodedPacketSink(audio):null;
+  const startPacket=audioSink&&trimStart>0?await audioSink.getPacket(trimStart):null;
+  audioPackets=audioSink?audioSink.packets(startPacket||undefined):null;
   let nextAudio=audioPackets?await audioPackets.next():null;
   async function copyAudioUntil(time){
    while(nextAudio&&!nextAudio.done&&nextAudio.value.timestamp<=time){
     check();
-    if(gainer){
-     while(gainer.queue>48){check();await new Promise(resolve=>setTimeout(resolve,4))}
-     gainer.push(nextAudio.value);
-    }else await audioSource.add(nextAudio.value,{decoderConfig});
+    const packet=nextAudio.value;
+    // 修剪起點之前的音訊略過；其餘時間軸往前平移，讓成品從 0 秒開始。
+    if(packet.timestamp+packet.duration>trimStart){
+     const shifted=trimStart>0?packet.clone({timestamp:Math.max(0,packet.timestamp-trimStart)}):packet;
+     if(gainer){
+      while(gainer.queue>48){check();await new Promise(resolve=>setTimeout(resolve,4))}
+      gainer.push(shifted);
+     }else await audioSource.add(shifted,{decoderConfig});
+    }
     nextAudio=await audioPackets.next();
    }
   }
   let nextKeep=-Infinity;
-  const iterator=new VideoSampleSink(track).samples()[Symbol.asyncIterator]();
+  const iterator=new VideoSampleSink(track).samples(trimStart,trimEnd)[Symbol.asyncIterator]();
   let pending=iterator.next();
   try{
    while(true){
@@ -934,7 +985,7 @@ async function encode(file,canvas,composite,check,beforeFinalize,options={}){
      if(options.fast&&sample.timestamp<nextKeep)continue;
      nextKeep=sample.timestamp+1/30-.002;
      await composite(sample,sample.timestamp);
-     await videoSource.add(sample.timestamp,options.fast?Math.max(sample.duration,1/30):sample.duration);
+     await videoSource.add(Math.max(0,sample.timestamp-trimStart),options.fast?Math.max(sample.duration,1/30):sample.duration);
     }finally{sample.close()}
    }
   }finally{
@@ -942,7 +993,7 @@ async function encode(file,canvas,composite,check,beforeFinalize,options={}){
    try{const rest=await pending;rest?.value?.close?.()}catch{}
    try{await iterator.return?.()}catch{}
   }
-  await copyAudioUntil(Infinity);
+  await copyAudioUntil(Number.isFinite(trimEnd)?trimEnd:Infinity);
   videoSource.close();
   // 先結束影像軌，音軌才不會等影像而卡住。
   if(gainer)await gainer.finish();
@@ -1056,6 +1107,76 @@ function updateLoading(){
 setInterval(updateLoading,200);
 const say=text=>{$('status').textContent=text};
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let exportStamp=null;
+const textFonts={
+ system:'system-ui,sans-serif',
+ sans:'"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",sans-serif',
+ serif:'"Songti TC","Noto Serif TC","PMingLiU","Source Han Serif TC",serif',
+ round:'"Yuanti TC","Hiragino Maru Gothic ProN","PingFang TC","Microsoft JhengHei",sans-serif',
+ kai:'"Kaiti TC","BiauKai","DFKai-SB","Noto Serif TC",serif',
+ mono:'ui-monospace,Menlo,Consolas,monospace'
+};
+// 文字中的 {日期}、{時間} 會換成合成當下的日期與時間（一次匯出內固定不變）。
+function expandTokens(text){
+ const d=exportStamp||new Date(),p=n=>String(n).padStart(2,'0');
+ return text.replace(/\{日期\}/g,d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())).replace(/\{時間\}/g,p(d.getHours())+':'+p(d.getMinutes()));
+}
+function roundedRect(c,x,y,w,h,r){
+ c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+}
+// ---- 記住設定：存在這支手機的瀏覽器裡（不含影片檔案本身） ----
+const SETTINGS_KEY='wm.settings.v1';
+let savedSettings=null;
+try{savedSettings=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null')}catch{}
+const globalSettingIds=['resolution','exportSpeed','aspect','aspectFit','volume','unifyOpacity','unifySize','unifySpeed'];
+function layerSnapshot(layer){
+ const controls={};
+ for(const [key,el] of layer.nodes){
+  if(!el.matches||!el.matches('input,select,textarea')||el.type==='file')continue;
+  controls[key]=el.type==='checkbox'?el.checked:el.value;
+ }
+ return {controls,anchor:{...layer.anchor},bounce:{...layer.bounce},keys:layer.keys.map(key=>({...key}))};
+}
+function applySnapshot(layer,snap){
+ if(!snap)return;
+ for(const [key,value] of Object.entries(snap.controls||{})){
+  const el=layer.control(key);
+  if(!el||el.type==='file')continue;
+  if(el.type==='checkbox')el.checked=!!value;else el.value=value;
+ }
+ Object.assign(layer.anchor,snap.anchor||{});Object.assign(layer.bounce,snap.bounce||{});
+ layer.keys.splice(0,layer.keys.length,...(snap.keys||[]));layer.renderKeys();
+ layer.updateControls();
+}
+function saveSettings(){
+ try{
+  const data={global:{},texts:[],media:{...(savedSettings?.media||{})},savedAt:Date.now()};
+  for(const id of globalSettingIds)data.global[id]=$(id).value;
+  for(const layer of layers){
+   if(layer.isText)data.texts.push(layerSnapshot(layer));
+   else if(layer.fileKey)data.media[layer.fileKey]=layerSnapshot(layer);
+  }
+  const keys=Object.keys(data.media);
+  if(keys.length>40)for(const key of keys.slice(0,keys.length-40))delete data.media[key];
+  localStorage.setItem(SETTINGS_KEY,JSON.stringify(data));
+  savedSettings=data;
+ }catch{}
+}
+function restoreSettings(){
+ if(!savedSettings)return;
+ for(const [id,value] of Object.entries(savedSettings.global||{})){
+  const el=$(id);
+  if(el&&value!=null)el.value=value;
+ }
+ $('volumeText').textContent=Math.round(volumeValue()*100)+'%';
+ for(const [id,unit] of [['unifyOpacity','%'],['unifySize','%'],['unifySpeed','×']])$(id+'Text').value=$(id).value+unit;
+ for(const snap of savedSettings.texts||[]){
+  if(layers.length>=maxLayers)break;
+  addLayer();
+  const layer=layers[layers.length-1];
+  applySnapshot(layer,snap);
+ }
+}
 function videos(){return layers.map(layer=>layer.video).filter(Boolean)}
 function refresh(){
  const ready=hasMainFrame();
@@ -1064,7 +1185,8 @@ function refresh(){
  $('unifyOpacity').disabled=$('unifySize').disabled=$('unifySpeed').disabled=busy;
  $('render').disabled=busy||!ready||!canExport()||!layers.some(l=>l.ready())||layers.some(l=>l.pending||l.unavailable());
  $('timeline').disabled=busy||!ready||!valid(a); $('cancel').hidden=!busy;
- $('resolution').disabled=$('exportSpeed').disabled=$('fileA').disabled=busy;
+ $('resolution').disabled=$('exportSpeed').disabled=$('aspect').disabled=$('aspectFit').disabled=$('fileA').disabled=busy;
+ updateTrimUI();
  $('fileB').disabled=$('addText').disabled=busy||layers.length>=maxLayers;
  $('layerCount').textContent=layers.length+' / '+maxLayers;
  for(const layer of layers)layer.lock(busy);
@@ -1163,16 +1285,19 @@ function addLayer(file=null){
   updateSizeRange(){
    if(isText||!overlayReady())return;
    const size=$('size');
-   size.max=mediaGeometry(a.videoWidth,a.videoHeight).maxPercent;
+   const base=frameBase();size.max=mediaGeometry(base.w,base.h).maxPercent;
    $('sizeText').value=size.value+'%';
   },
-  lock(locked){controls.disabled=locked;$(isText?'textSpeed':'speed').disabled=$(isText?'textMode':'mode').value==='fixed'},
+  lock(locked){controls.disabled=locked;$(isText?'textSpeed':'speed').disabled=['fixed','keyframes'].includes($(isText?'textMode':'mode').value)},
   position(x,y,time=0){
    const modeSelect=$(isText?'textMode':'mode');
    if(modeSelect.value==='bounce'){
     // 彈跳模式：把拖曳位置當成「此刻所在位置」，往後從這裡繼續彈跳；在 0:00 拖曳就是起點。
     const shift=time*(Number($(isText?'textSpeed':'speed').value)||1);
     bounce.x=wrap2(x-shift/5);bounce.y=wrap2(y-shift/3.7);
+   }else if(modeSelect.value==='keyframes'){
+    // 關鍵格定位：拖曳 = 在目前時間記錄一個定位點。
+    setKey(time,Math.max(0,Math.min(1,x)),Math.max(0,Math.min(1,y)));
    }else{anchor.x=x;anchor.y=y;modeSelect.value='fixed'}
    requestDragDraw();
   },
@@ -1199,18 +1324,108 @@ function addLayer(file=null){
    if(gif)gif.at(mediaTime);
    layer.updateCropView?.();
    const {w,h}=mediaGeometry(W,H);
-   const box=place(w,h,$('mode').value,$('speed').value,mediaTime);
-   ctx.save();ctx.globalAlpha=Number($('opacity').value)/100;
-   if(exportFrame&&(!$('keyEnabled').checked||blocked))drawCropped(ctx,box.x,box.y,w,h);
-   else{const source=watermark(w,h);if(source===overlay)drawCropped(ctx,box.x,box.y,w,h);else ctx.drawImage(source,box.x,box.y,w,h)}
-   ctx.restore();
+    const tf=timeFactor(mediaTime),alpha=Number($('opacity').value)/100*tf;
+    if($('tileOn').checked){
+     // 平鋪：整個畫面重複排列、固定不移動。
+     if(tf<=0)return;
+     const tw=Math.max(1,Math.round(w)),th=Math.max(1,Math.round(h));
+     if(tileCanvas.width!==tw)tileCanvas.width=tw;
+     if(tileCanvas.height!==th)tileCanvas.height=th;
+     tileCtx.clearRect(0,0,tw,th);
+     drawWatermarkTo(tileCtx,0,0,tw,th);
+     ctx.save();ctx.globalAlpha=alpha;tileDraw(w,h,(x,y)=>ctx.drawImage(tileCanvas,x,y,w,h));ctx.restore();
+     return;
+    }
+    const box=place(w,h,$('mode').value,$('speed').value,mediaTime);
+    if(tf<=0)return;
+    ctx.save();ctx.globalAlpha=alpha;
+    drawWatermarkTo(ctx,box.x,box.y,w,h);
+    ctx.restore();
   }
  };
  layers.push(layer);
  layer.isText=isText;layer.control=$;layer.updateControls=updateControls;
+ layer.nodes=nodes;layer.anchor=anchor;layer.bounce=bounce;
+ layer.fileKey=file?file.name+'|'+file.size:null;
+ // 媒體圖層：再次加入同一個檔案時，還原上次的設定（位置、大小、裁切、顯示時段…）。
+ if(file&&savedSettings?.media?.[layer.fileKey]){const snap=savedSettings.media[layer.fileKey];queueMicrotask(()=>{applySnapshot(layer,snap);draw();refresh()})}
  let loadError=false;
  const keyed=document.createElement('canvas'),keyCtx=keyed.getContext('2d',{willReadFrequently:true});
  const cropTmp=document.createElement('canvas');
+ // 關鍵格定位：{t 秒, x, y}（x、y 是 0～1 的位置比例），之間依曲線自動移動。
+ const keys=[];
+ function keyPosition(t){
+  if(!keys.length)return {x:anchor.x,y:anchor.y};
+  const last=keys[keys.length-1];
+  if(keys.length===1||t<=keys[0].t)return keys[0];
+  if(t>=last.t)return last;
+  let i=1;while(i<keys.length&&keys[i].t<t)i++;
+  const k0=keys[i-1],k1=keys[i];
+  let u=(t-k0.t)/Math.max(.001,k1.t-k0.t);
+  if($('kfEase').value==='smooth')u=u*u*(3-2*u);
+  return {x:k0.x+(k1.x-k0.x)*u,y:k0.y+(k1.y-k0.y)*u};
+ }
+ function setKey(t,x,y){
+  // 0.2 秒內已有定位點就直接更新，避免拖曳時產生一堆點。
+  const near=keys.find(key=>Math.abs(key.t-t)<.2);
+  if(near){near.x=x;near.y=y}
+  else{keys.push({t,x,y});keys.sort((p,q)=>p.t-q.t)}
+  renderKeys();
+ }
+ function renderKeys(){
+  const list=$('kfList');
+  list.textContent='';
+  if(!keys.length){const empty=document.createElement('span');empty.className='kfEmpty';empty.textContent='尚未記錄定位點';list.append(empty);return}
+  keys.forEach((key,index)=>{
+   const item=document.createElement('span'),go=document.createElement('button'),del=document.createElement('button');
+   item.className='kfItem';go.type=del.type='button';
+   go.textContent=fmtTime(key.t);go.title='跳到這個時間';del.textContent='✕';del.title='刪除這個定位點';
+   go.onclick=()=>{seekPreview(key.t);draw();refresh()};
+   del.onclick=()=>{keys.splice(index,1);renderKeys();draw();refresh()};
+   item.append(go,del);list.append(item);
+  });
+ }
+ layer.keys=keys;layer.renderKeys=renderKeys;
+ $('kfAdd').onclick=()=>{const p=keyPosition(a.currentTime||0);setKey(a.currentTime||0,p.x,p.y);draw();refresh()};
+ $('kfClear').onclick=()=>{keys.length=0;renderKeys();draw();refresh()};
+ renderKeys();
+ const tileCanvas=document.createElement('canvas'),tileCtx=tileCanvas.getContext('2d');
+ const textTile=document.createElement('canvas');
+ // 顯示時段與淡入淡出：回傳 0～1 的可見度。
+ function timeFactor(t){
+  const dur=valid(a)?a.duration:0;
+  if(!dur)return 1;
+  const from=dur*Number($('showFrom').value)/100,to=dur*Number($('showTo').value)/100;
+  if(t<from||t>to)return 0;
+  const fade=Number($('fade').value);
+  return fade>0?Math.max(0,Math.min(1,(t-from)/fade,(to-t)/fade)):1;
+ }
+ // 平鋪：以畫面中心為軸旋轉，交錯排列；數量上限約 300 個。
+ function tileDraw(w,h,drawOne){
+  const gap=Number($('tileGap').value)/100,angle=Number($('tileAngle').value)*Math.PI/180;
+  const W=canvas.width,H=canvas.height,diag=Math.hypot(W,H);
+  let stepX=Math.max(2,w*(1+gap)),stepY=Math.max(2,h*(1+gap));
+  let nx=Math.ceil(diag/stepX/2)+1,ny=Math.ceil(diag/stepY/2)+1;
+  const count=(2*nx+1)*(2*ny+1);
+  if(count>300){const f=Math.sqrt(count/300);stepX*=f;stepY*=f;nx=Math.ceil(diag/stepX/2)+1;ny=Math.ceil(diag/stepY/2)+1}
+  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(angle);
+  for(let j=-ny;j<=ny;j++)for(let i=-nx;i<=nx;i++)drawOne(i*stepX+((j&1)?stepX/2:0)-w/2,j*stepY-h/2);
+  ctx.restore();
+ }
+ function drawWatermarkTo(target,x,y,w,h){
+  if(exportFrame&&(!$('keyEnabled').checked||blocked))drawCropped(target,x,y,w,h);
+  else{const source=watermark(w,h);if(source===overlay)drawCropped(target,x,y,w,h);else target.drawImage(source,x,y,w,h)}
+ }
+ if(isText){
+  const insertToken=token=>{
+   const box=$('caption'),start=box.selectionStart??box.value.length,end=box.selectionEnd??start;
+   box.value=box.value.slice(0,start)+token+box.value.slice(end);
+   box.selectionStart=box.selectionEnd=start+token.length;
+   box.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  $('insertDate').onclick=()=>insertToken('{日期}');
+  $('insertTime').onclick=()=>insertToken('{時間}');
+ }
  if(!isText){
   const wrap=$('cropWrap'),view=$('cropView'),viewCtx=view.getContext('2d'),rect=$('cropRect');
   let drawnAt=0,drawnStatic=false;
@@ -1404,29 +1619,55 @@ function place(w,h,mode,speed,mediaTime){
  case 'vertical':x=.5;break;
  case 'orbit':x=(1+Math.cos(t+phase*2*Math.PI))*.5;y=(1+Math.sin(t+phase*2*Math.PI))*.5;break;
  case 'bounce':x=triangle(t/5+bounce.x);y=triangle(t/3.7+bounce.y);break;
+  case 'keyframes':{const k=keyPosition(mediaTime);x=k.x;y=k.y;break}
   case 'fixed':({x,y}=anchor);break;
  }
  return layer.box={x:x*(canvas.width-w),y:y*(canvas.height-h),w,h};
 }
 function drawText(W,H,mediaTime){
- const lines=$('caption').value.trim().split(/\r?\n/);
+ const lines=expandTokens($('caption').value.trim()).split(/\r?\n/);
+ const family=textFonts[$('textFont').value]||textFonts.system;
  const font=Math.min(Math.min(W,H)*$('textSize').value/100,H/(1.5*lines.length));
- ctx.save();ctx.font='700 '+font+'px system-ui,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+ ctx.save();ctx.font='700 '+font+'px '+family;ctx.textBaseline='middle';ctx.textAlign='center';
  const pad=font*.16,step=font*1.22;
  const w=Math.min(W,Math.max(...lines.map(line=>ctx.measureText(line).width))+2*pad);
  const h=Math.min(H,lines.length*step+pad);
- const box=place(w,h,$('textMode').value,$('textSpeed').value,mediaTime);
- ctx.globalAlpha=$('textOpacity').value/100;ctx.fillStyle=$('textColor').value;ctx.strokeStyle='#171422';ctx.lineWidth=font*.075;ctx.lineJoin='round';
- for(const [index,line] of lines.entries()){
-  const x=box.x+w/2,y=box.y+pad/2+(index+.5)*step;
-  ctx.strokeText(line,x,y,w-2*pad);ctx.fillText(line,x,y,w-2*pad);
- }
+ const tile=$('tileOn').checked,tf=timeFactor(mediaTime);
+ const box=tile?{x:0,y:0}:place(w,h,$('textMode').value,$('textSpeed').value,mediaTime);
+ if(tf<=0){ctx.restore();return}
+ const paintBlock=(c,x0,y0)=>{
+  c.save();
+  c.font='700 '+font+'px '+family;c.textBaseline='middle';c.textAlign='center';c.lineJoin='round';
+  if($('textBgOn').checked){
+   c.save();c.globalAlpha*=$('textBgAlpha').value/100;c.fillStyle=$('textBgColor').value;
+   roundedRect(c,x0,y0,w,h,font*.22);c.fill();c.restore();
+  }
+  const strokeWidth=font*$('textStroke').value/100;
+  c.fillStyle=$('textColor').value;c.strokeStyle=$('textStrokeColor').value;c.lineWidth=strokeWidth;
+  if($('textShadow').checked){c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=font*.14;c.shadowOffsetX=font*.05;c.shadowOffsetY=font*.06}
+  for(const [index,line] of lines.entries()){
+   const x=x0+w/2,y=y0+pad/2+(index+.5)*step;
+   if(strokeWidth>0)c.strokeText(line,x,y,w-2*pad);
+   c.fillText(line,x,y,w-2*pad);
+  }
+  c.restore();
+ };
+ ctx.globalAlpha=$('textOpacity').value/100*tf;
+ if(tile){
+  const tw=Math.max(1,Math.ceil(w)),th=Math.max(1,Math.ceil(h));
+  if(textTile.width!==tw)textTile.width=tw;
+  if(textTile.height!==th)textTile.height=th;
+  const tctx=textTile.getContext('2d');tctx.clearRect(0,0,tw,th);
+  paintBlock(tctx,0,0);
+  tileDraw(w,h,(x,y)=>ctx.drawImage(textTile,x,y));
+ }else paintBlock(ctx,box.x,box.y);
  ctx.restore();
 }
  function updateControls(){
   if(isText){
    $('textOptions').hidden=!layer.ready();title();
    $('textSizeOut').value=$('textSize').value+'%';$('textAlphaOut').value=$('textOpacity').value+'%';$('textSpeedOut').value=$('textSpeed').value+'×';
+   $('textStrokeOut').value=$('textStroke').value+'%';$('textBgOut').value=$('textBgAlpha').value+'%';
   }else{
    $('keyOptions').hidden=!$('keyEnabled').checked;
    $('alphaText').value=$('opacity').value+'%';$('sizeText').value=$('size').value+'%';$('speedText').value=$('speed').value+'×';
@@ -1434,8 +1675,19 @@ function drawText(W,H,mediaTime){
    layer.syncCropRect?.();
    $('tolText').value=$('tolerance').value+'%';$('softText').value=$('feather').value+'%';
   }
+  {
+   $('kfBox').hidden=$(isText?'textMode':'mode').value!=='keyframes';
+   const dur=valid(a)?a.duration:0,from=Number($('showFrom').value),to=Number($('showTo').value);
+   $('showText').value=dur?time(dur*from/100)+' – '+time(dur*to/100):from+'% – '+to+'%';
+   $('fadeText').value=Number($('fade').value)>0?$('fade').value+' 秒':'關';
+   $('tileOptions').hidden=!$('tileOn').checked;
+   $('tileGapText').value=$('tileGap').value+'%';$('tileAngleText').value=$('tileAngle').value+'°';
+  }
  }
  controls.oninput=e=>{
+  // 顯示時段：開始至少比結束早 1%。
+  if(e.target===$('showFrom')&&Number($('showFrom').value)>Number($('showTo').value)-1)$('showFrom').value=Math.max(0,Number($('showTo').value)-1);
+  if(e.target===$('showTo')&&Number($('showTo').value)<Number($('showFrom').value)+1)$('showTo').value=Math.min(100,Number($('showFrom').value)+1);
   if(!isText){
    const pairs={cropTop:'cropBottom',cropBottom:'cropTop',cropLeft:'cropRight',cropRight:'cropLeft'};
    for(const key of Object.keys(pairs)){
@@ -1513,12 +1765,14 @@ function draw(timeOrEvent){
  if(preciseJob)return;
  const mediaTime=typeof timeOrEvent==='number'?timeOrEvent:a.currentTime;
  if(!hasMainFrame())return;
+ if(!busy&&!a.paused){const r=trimRange();if(r.trimmed&&mediaTime>=r.end){pause();return}}
+ if(busy&&recorder?.state==='recording'){const r=trimRange();if(r.trimmed&&mediaTime>=r.end){recorder.stop();a.pause();videos().forEach(v=>v.pause());return}}
  if(!$('empty').hidden)$('empty').hidden=true;
  if(a.paused||Math.abs(mediaTime-lastUiTime)>=.2){
   $('timeline').value=mediaTime;$('clock').value=time(mediaTime)+' / '+(valid(a)?time(a.duration):'—');lastUiTime=mediaTime;
  }
  if(!layers.some(l=>l.ready())){canvas.hidden=true;return}
- ctx.drawImage(a,0,0,canvas.width,canvas.height);canvas.hidden=false;
+ drawMainPreview();canvas.hidden=false;
  for(const layer of layers)layer.paint(canvas.width,canvas.height,mediaTime);
  captureTrack?.requestFrame();
 }
@@ -1584,21 +1838,104 @@ function scheduleDraw(){
  else frameId=requestAnimationFrame(next);
 }
 function pause(){stopDrawing();a.pause();videos().forEach(v=>v.pause());refresh()}
+const aspectRatio=()=>{const v=$('aspect').value;return v==='original'?0:Number(v)};
+// 輸出畫面的基準尺寸：原片比例，或依選擇的比例（填滿＝裁切邊緣、保留全片＝加黑邊）。
+function frameBase(){
+ const vw=a.videoWidth,vh=a.videoHeight,ratio=aspectRatio(),ra=vw/vh;
+ if(!ratio||Math.abs(ratio-ra)<.005)return {w:vw,h:vh};
+ const contain=$('aspectFit').value==='contain';
+ let w,h;
+ if(contain){if(ratio>ra){h=vh;w=vh*ratio}else{w=vw;h=vw/ratio}}
+ else{if(ratio>ra){w=vw;h=vw/ratio}else{h=vh;w=vh*ratio}}
+ return {w:Math.max(2,Math.round(w)),h:Math.max(2,Math.round(h))};
+}
+function canvasSize(exporting){
+ const base=frameBase();
+ const limit={720:[1280,720],1080:[1920,1080]}[$('resolution').value];
+ const scale=exporting?(limit?Math.min(1,limit[0]/Math.max(base.w,base.h),limit[1]/Math.min(base.w,base.h)):1):Math.min(1,1280/Math.max(base.w,base.h));
+ const size=value=>scale===1&&!exporting?value:Math.max(2,2*Math.round(value*scale/2));
+ return {w:size(base.w),h:size(base.h)};
+}
 function fitCanvas(){
  if(!a.videoWidth||!a.videoHeight)return;
- const limit={720:[1280,720],1080:[1920,1080]}[$('resolution').value];
- const scale=busy?(limit?Math.min(1,limit[0]/Math.max(a.videoWidth,a.videoHeight),limit[1]/Math.min(a.videoWidth,a.videoHeight)):1):Math.min(1,1280/Math.max(a.videoWidth,a.videoHeight));
- const size=value=>scale===1&&!busy?value:Math.max(2,2*Math.round(value*scale/2));
- const w=size(a.videoWidth),h=size(a.videoHeight);
+ const {w,h}=canvasSize(busy);
  if(canvas.width!==w)canvas.width=w;
  if(canvas.height!==h)canvas.height=h;
 }
+function applyFrameRatio(){
+ if(!a.videoWidth||!a.videoHeight)return;
+ const f=frameBase();canvas.parentElement.style.setProperty('--ratio',f.w/f.h);
+}
+// 預覽時把主影片畫到畫布上（依比例設定填滿或加黑邊）。
+function drawMainPreview(){
+ const vw=a.videoWidth,vh=a.videoHeight,W=canvas.width,H=canvas.height;
+ if(!aspectRatio()){ctx.drawImage(a,0,0,W,H);return}
+ const contain=$('aspectFit').value==='contain';
+ const k=contain?Math.min(W/vw,H/vh):Math.max(W/vw,H/vh),w=vw*k,h=vh*k;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.drawImage(a,(W-w)/2,(H-h)/2,w,h);
+}
+let trimFull=true;
+const fmtTime=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
+const fmtDuration=t=>{t=Math.max(0,Math.round(t));return t>=60?Math.floor(t/60)+' 分 '+(t%60)+' 秒':t+' 秒'};
+// 修剪範圍（秒）；沒有修剪時 trimmed 為 false。
+function trimRange(){
+ const d=valid(a)?a.duration:0;
+ if(!d)return {start:0,end:0,duration:0,trimmed:false};
+ let s=Number($('trimStart').value),e=Number($('trimEnd').value);
+ if(!(e>0)||e>d)e=d;
+ s=Math.max(0,Math.min(s,e-.1));
+ return {start:s,end:e,duration:d,trimmed:s>.05||e<d-.05};
+}
+function updateTrimUI(){
+ const d=valid(a)?a.duration:0;
+ for(const id of ['trimStart','trimEnd']){
+  if(d&&Number($(id).max)!==d)$(id).max=d;
+  $(id).disabled=busy||!d;
+ }
+ for(const id of ['trimSetStart','trimSetEnd','trimReset'])$(id).disabled=busy||!d;
+ const r=trimRange();
+ $('trimStartText').value=fmtTime(r.start);$('trimEndText').value=fmtTime(r.end);
+}
+function seekPreview(t){pause();a.currentTime=t;for(const v of videos().filter(valid))v.currentTime=t%v.duration}
+$('trimStart').oninput=()=>{
+ const end=Number($('trimEnd').value);
+ if(Number($('trimStart').value)>end-.1)$('trimStart').value=Math.max(0,end-.1);
+ seekPreview(Number($('trimStart').value));updateTrimUI();draw();refresh();
+};
+$('trimEnd').oninput=()=>{
+ const start=Number($('trimStart').value);
+ if(Number($('trimEnd').value)<start+.1)$('trimEnd').value=start+.1;
+ seekPreview(Math.max(start,Number($('trimEnd').value)-.05));updateTrimUI();draw();refresh();
+};
+$('trimSetStart').onclick=()=>{$('trimStart').value=Math.min(a.currentTime,Number($('trimEnd').value)-.1);updateTrimUI();refresh()};
+$('trimSetEnd').onclick=()=>{$('trimEnd').value=Math.max(a.currentTime,Number($('trimStart').value)+.1);updateTrimUI();refresh()};
+$('trimReset').onclick=()=>{$('trimStart').value=0;$('trimEnd').value=a.duration;updateTrimUI();refresh()};
+// 預估合成時間與檔案大小：用上次實測速度，沒有紀錄時用初估值。
+function updateEstimate(){
+ const el=$('estimate');
+ if(busy||!hasMainFrame()||!valid(a)){el.textContent='';return}
+ const r=trimRange(),secs=r.end-r.start,size=canvasSize(true);
+ let speed=NaN;
+ try{speed=Number(localStorage.getItem('wm.speed.'+$('exportSpeed').value+'.'+$('resolution').value))}catch{}
+ const known=Number.isFinite(speed)&&speed>0;
+ if(!known)speed={original:.3,1080:.6,720:.6}[$('resolution').value]||.5;
+ const mb=(8e6+(Number($('volume').value)>0?128e3:0))*secs/8/1048576;
+ el.textContent='預估：輸出 '+size.w+'×'+size.h+' · 影片 '+fmtDuration(secs)+' · 合成約 '+fmtDuration(secs/speed)+' · 檔案約 '+(mb>=1024?(mb/1024).toFixed(1)+' GB':Math.round(mb)+' MB')+(known?'（依上次速度）':'（初估）');
+}
+setInterval(updateEstimate,500);
+for(const id of ['aspect','aspectFit'])$(id).onchange=()=>{
+ if(busy)return;
+ fitCanvas();applyFrameRatio();for(const layer of layers)layer.updateSizeRange();draw();refresh();
+};
 function mediaLoaded(){
  if(a.videoWidth&&a.videoHeight){
   fitCanvas();
   for(const layer of layers)layer.updateSizeRange();
-  canvas.parentElement.style.setProperty('--ratio',a.videoWidth/a.videoHeight);
-  if(valid(a))$('timeline').max=a.duration;
+  applyFrameRatio();
+  if(valid(a)){
+   $('timeline').max=a.duration;
+   if(trimFull){$('trimStart').value=0;$('trimEnd').max=$('trimStart').max=a.duration;$('trimEnd').value=a.duration;trimFull=false}
+  }
  }
  draw();refresh();
  if(busy||a.error)return;
@@ -1606,8 +1943,8 @@ function mediaLoaded(){
 }
 $('fileA').onchange=()=>{
  const file=$('fileA').files[0];if(!file)return;
- resetExport();
- pause();clearTimeout(firstFrameTimer);
+ resetExport();trimFull=true;
+pause();clearTimeout(firstFrameTimer);
  if(frameCallback!=null)a.cancelVideoFrameCallback?.(frameCallback);
  const old=mainUrl;
  mainUrl=URL.createObjectURL(file);
@@ -1698,8 +2035,9 @@ async function start(){
 }
 $('play').onclick=async()=>{
  if(!a.paused){pause();return}
+ if(volumeValue()!==1&&!audio){ensureAudioGraph();volumeGain.gain.value=volumeValue()}
  audio?.resume?.().catch(()=>{});
- try{if(a.ended)await seek(a,0);await Promise.all(videos().filter(valid).map(v=>seek(v,a.currentTime%v.duration)));await start()}catch{abort('無法播放，請重新選擇影片。')}
+ try{const trim=trimRange();if(a.ended||a.currentTime<trim.start-.01||(trim.trimmed&&a.currentTime>=trim.end-.05))await seek(a,trim.start);await Promise.all(videos().filter(valid).map(v=>seek(v,a.currentTime%v.duration)));await start()}catch{abort('無法播放，請重新選擇影片。')}
 };
 let pageLock=null,pageLockPending=false;
 let screenSession=null;
@@ -1734,7 +2072,7 @@ function waitForForeground(session){
  if(!document.hidden||session!==screenSession)return Promise.resolve();
  return new Promise(resolve=>{session.resume=()=>{session.resume=null;resolve()}});
 }
-function cleanup(){if(monitorGain)monitorGain.gain.value=1;endScreenSession();captureTrack=null;pause();if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;recorder=null;busy=false;fitCanvas();draw();refresh()}
+function cleanup(){exportStamp=null;if(monitorGain)monitorGain.gain.value=1;endScreenSession();captureTrack=null;pause();if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;recorder=null;busy=false;fitCanvas();draw();refresh()}
 function abort(message){
  discarded=true;endScreenSession();pause();say(message);
  if(preciseJob){preciseJob.cancelled=true;return}
@@ -1817,7 +2155,7 @@ function publishMp4(parts){
     if(shareable)navigator.share({files:[exportedFile]}).catch(()=>{});
 }
 $('render').onclick=async()=>{
- pause();busy=true;discarded=false;refresh();say('正在準備匯出…');
+ pause();busy=true;discarded=false;exportStamp=new Date();refresh();say('正在準備匯出…');
  const session={lock:null,pending:false,resume:null};
  screenSession=session;void keepScreenOn(session);
  try{
@@ -1830,6 +2168,7 @@ $('render').onclick=async()=>{
    const job={cancelled:false};preciseJob=job;
    const check=()=>{if(job.cancelled)throw Error('cancelled')};
    const videoLayers=layers.filter(l=>l.video);
+   const trim=trimRange();
    let progress=-1;const started=performance.now();
    try{
     say('正在依原片時間逐格合成…');
@@ -1837,20 +2176,28 @@ $('render').onclick=async()=>{
      if(document.hidden)await waitForForeground(session);check();
      if(videoLayers.length){await Promise.all(videoLayers.map(layer=>layer.prepareFrame(t)));check()}
      ctx.save();
-     try{
-      ctx.globalCompositeOperation='copy';
-      ctx.imageSmoothingQuality='high';
-      frame.drawWithFit(ctx,{fit:'contain'});
-     }finally{ctx.restore()}
+      try{
+       ctx.imageSmoothingQuality='high';
+       if(aspectRatio()){
+        // 指定比例：先塗黑，再依「填滿／保留全片」把主影片放進畫面。
+        ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+        frame.drawWithFit(ctx,{fit:$('aspectFit').value==='contain'?'contain':'cover'});
+       }else{
+        ctx.globalCompositeOperation='copy';
+        frame.drawWithFit(ctx,{fit:'contain'});
+       }
+      }finally{ctx.restore()}
      for(const layer of layers)layer.paint(canvas.width,canvas.height,t);
-     const percent=Math.min(99,Math.floor(100*t/a.duration));
-     if(percent!==progress){progress=percent;const speed=t/Math.max(.001,(performance.now()-started)/1000);say('逐格合成 '+percent+'%'+(percent>0&&Number.isFinite(a.duration)?' · '+speed.toFixed(1)+'× · 約剩 '+Math.max(0,Math.round((a.duration-t)/speed))+' 秒':''))}
+     const percent=Math.max(0,Math.min(99,Math.floor(100*(t-trim.start)/Math.max(.001,trim.end-trim.start))));
+     if(percent!==progress){progress=percent;const speed=Math.max(.001,t-trim.start)/Math.max(.001,(performance.now()-started)/1000);say('逐格合成 '+percent+'%'+(percent>0&&Number.isFinite(a.duration)?' · '+speed.toFixed(1)+'× · 約剩 '+Math.max(0,Math.round((trim.end-t)/speed))+' 秒':''))}
     },check,async()=>{
      await Promise.all(videoLayers.map(layer=>layer.finishFrames()));check();
      say('影格已完成，正在封裝 MP4…');
      await new Promise(resolve=>setTimeout(resolve,0));
-    },{fast:$('exportSpeed').value==='fast',bitrate:8000000,gain:Number($('volume').value)/100,onAudioNote:text=>{document.getElementById('limitNotice').textContent=text}});
-    check();publishMp4([data]);preciseJob=null;cleanup();return;
+    },{fast:$('exportSpeed').value==='fast',bitrate:8000000,trimStart:trim.start,trimEnd:trim.trimmed?trim.end:undefined,gain:Number($('volume').value)/100,onAudioNote:text=>{document.getElementById('limitNotice').textContent=text}});
+    check();
+     try{localStorage.setItem('wm.speed.'+$('exportSpeed').value+'.'+$('resolution').value,String((trim.end-trim.start)/Math.max(.5,(performance.now()-started)/1000)))}catch{}
+     publishMp4([data]);preciseJob=null;cleanup();return;
    }catch(error){
     await Promise.allSettled(videoLayers.map(layer=>layer.finishFrames()));preciseJob=null;
     if(job.cancelled){cleanup();return}
@@ -1859,7 +2206,7 @@ $('render').onclick=async()=>{
   }
   if(!realtimeAvailable)throw Error('無法匯出此格式');
   ensureAudioGraph();
-  monitorGain.gain.value=0;await audio.resume();await Promise.all([seek(a,0),...videos().filter(valid).map(v=>seek(v,0))]);if(screenSession!==session)return;
+  monitorGain.gain.value=0;await audio.resume();const trimFallback=trimRange();await Promise.all([seek(a,trimFallback.start),...videos().filter(valid).map(v=>seek(v,trimFallback.start%v.duration))]);if(screenSession!==session)return;
   fitCanvas();draw();
   const manual=typeof window.CanvasCaptureMediaStreamTrack?.prototype.requestFrame==='function';
   stream=canvas.captureStream(manual?0:30);
@@ -1877,7 +2224,18 @@ $('render').onclick=async()=>{
   $('album').hidden=$('save').hidden=true;recorder.start(1000);captureTrack?.requestFrame();say('正在以相容模式即時匯出，請保持分頁在前景。');await start();
  }catch(error){console.error(error);abort('無法完成 MP4 編碼'+(error&&error.message&&error.message!=='cancelled'?'（'+error.message+'）':'')+'，請用支援 MP4 匯出的瀏覽器重試。')}
 };
+$('resetSettings').onclick=()=>{
+ if(!confirm('清除已儲存的設定後，頁面會重新載入。要繼續嗎？'))return;
+ try{localStorage.removeItem(SETTINGS_KEY)}catch{}
+ savedSettings=null;
+ // 避免重新載入前又被自動儲存寫回
+ busy=true;location.reload();
+};
+restoreSettings();
 draw();refresh();
+setInterval(()=>{if(!busy)saveSettings()},2000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSettings()});
+addEventListener('pagehide',saveSettings);
 const offlineStatus=$('offlineStatus');
 if(location.protocol==='file:'||location.protocol==='content:'){
  offlineStatus.textContent='離線處理 · 不會上傳網路';
