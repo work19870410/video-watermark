@@ -1881,12 +1881,5 @@ draw();refresh();
 const offlineStatus=$('offlineStatus');
 if(location.protocol==='file:'||location.protocol==='content:'){
  offlineStatus.textContent='離線處理 · 不會上傳網路';
-}else if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.pathname.endsWith('/')||/\/(index|video-watermark)\.html$/.test(location.pathname))){
- offlineStatus.textContent='正在準備離線版…';
- navigator.serviceWorker.addEventListener('message',event=>{if(event.data&&event.data.type==='shell-updated')offlineStatus.textContent='已有新版本，重新整理頁面即可套用。'});
- navigator.serviceWorker.register('./watermark-sw.js')
-  .then(()=>navigator.serviceWorker.ready)
-  .then(()=>{offlineStatus.textContent=''})
-  .catch(()=>{offlineStatus.textContent='離線快取未啟用，請連網開啟。'});
 }
 </script></html>
