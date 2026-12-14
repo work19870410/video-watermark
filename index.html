@@ -4,9 +4,9 @@
 <link rel="icon" href="data:,"><title>影片合成浮水印</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101027;color:#f6f4ff;font:16px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:clamp(18px,4vw,52px)}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.045em;margin:0}header p,small{color:#c4c3de}header p{margin:4px 0 26px}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:16px}section,aside{background:#1b1c38;border:1px solid #424264;border-radius:16px;padding:18px}h2{font-size:18px;margin:0 0 14px}.stage{--ratio:1.77778;width:min(100%,calc(68vh * var(--ratio)));aspect-ratio:var(--ratio);position:relative;margin-inline:auto;background:#090a13;display:grid;place-items:center;border-radius:8px;overflow:hidden}.stage>*{position:absolute}.stage canvas,.stage video{inset:0}.stage video{width:100%;height:100%;object-fit:contain}canvas{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}label{display:block;margin:15px 0 6px}input[type=file]{width:100%;color:#d9d8ec}input[type=file]::file-selector-button,button,select,a{background:#30304e;border:1px solid #747697;color:#f6f4ff;padding:8px 12px;border-radius:7px;font:inherit;cursor:pointer}select,input[type=range]{width:100%}input{accent-color:#67efda}output{float:right;color:#67efda;font-variant-numeric:tabular-nums}.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.primary{background:linear-gradient(110deg,#ae96ff,#d49dff);color:#18122d;font-weight:700}button:disabled{opacity:.4;cursor:default}#status{min-height:1.5em;color:#d1d1ed}hr{border:0;border-top:1px solid #424264;margin:20px 0}a{display:inline-block;text-decoration:none}[hidden]{display:none!important}@media(max-width:760px){.layout{grid-template-columns:1fr}}
-/* 手機捲動時，預覽縮成右上角浮動小窗，方便邊調整邊確認畫面 */
+/* 手機捲動時，預覽固定於畫面上方，寬度貼齊瀏覽器並占約三分之一高度 */
 @media(max-width:760px){
- .stage.preview-follow{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;left:auto;width:min(42vw,190px);max-width:190px;aspect-ratio:16/9;margin:0;z-index:120;border:2px solid #67efda;border-radius:10px;box-shadow:0 5px 22px rgba(0,0,0,.55);}
+ .stage.preview-follow{position:fixed;top:0;left:0;right:0;width:100vw;max-width:none;height:33vh;height:33svh;aspect-ratio:auto;margin:0;z-index:120;border:0;border-bottom:2px solid #67efda;border-radius:0;box-shadow:0 5px 22px rgba(0,0,0,.38);}
  .stage-follow-placeholder{display:block;width:100%;pointer-events:none;}
 }
 
@@ -2074,7 +2074,7 @@ if(location.protocol==='file:'||location.protocol==='content:'){
   .catch(()=>{offlineStatus.textContent='離線快取未啟用，請連網開啟。'});
 }
 
-// 手機捲動離開原預覽位置後，讓同一個預覽畫面固定在右上角；保留原位置高度避免頁面跳動。
+// 手機捲動時固定預覽；使用原位置占位元素判斷進出，避免 fixed 元素自身位置造成反覆切換閃爍。
 (()=>{
  const stage=document.querySelector('.stage');
  if(!stage)return;
@@ -2083,16 +2083,17 @@ if(location.protocol==='file:'||location.protocol==='content:'){
  placeholder.hidden=true;
  stage.parentNode.insertBefore(placeholder,stage);
  let ticking=false;
+ const mobileQuery=window.matchMedia('(max-width:760px)');
  const update=()=>{
   ticking=false;
-  const mobile=window.matchMedia('(max-width:760px)').matches;
-  const rect=stage.getBoundingClientRect();
-  const shouldFollow=mobile&&rect.bottom<=8;
-  if(shouldFollow&&!stage.classList.contains('preview-follow')){
-   placeholder.style.height=stage.offsetHeight+'px';
+  const isFixed=stage.classList.contains('preview-follow');
+  const rect=(isFixed?placeholder:stage).getBoundingClientRect();
+  const shouldFollow=mobileQuery.matches&&rect.bottom<=8;
+  if(shouldFollow&&!isFixed){
+   placeholder.style.height=stage.getBoundingClientRect().height+'px';
    placeholder.hidden=false;
    stage.classList.add('preview-follow');
-  }else if(!shouldFollow&&stage.classList.contains('preview-follow')){
+  }else if((!mobileQuery.matches||rect.bottom>8)&&isFixed){
    stage.classList.remove('preview-follow');
    placeholder.hidden=true;
    placeholder.style.height='';
@@ -2101,6 +2102,8 @@ if(location.protocol==='file:'||location.protocol==='content:'){
  const schedule=()=>{if(!ticking){ticking=true;requestAnimationFrame(update)}};
  window.addEventListener('scroll',schedule,{passive:true});
  window.addEventListener('resize',schedule,{passive:true});
+ if(mobileQuery.addEventListener)mobileQuery.addEventListener('change',schedule);
+ else if(mobileQuery.addListener)mobileQuery.addListener(schedule);
  update();
 })();
 </script></html>
