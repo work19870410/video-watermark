@@ -44,13 +44,13 @@ details.adv>label,details.adv>small{display:block}
 </style><main><header><h1>影片合成浮水印</h1></header>
 <div id="loadBar" role="progressbar" aria-live="polite" hidden><div class="head"><span id="loadText"></span><span id="loadPct"></span></div><div class="track"><div class="fill" id="loadFill"></div></div></div>
 <div class="layout"><section><h2>預覽與合成</h2><div class="stage"><video id="a" playsinline preload="auto"></video><canvas hidden id="frame" width="640" height="360"></canvas><small id="empty">先選擇主影片</small></div>
-<small>手指按住浮水印就能拖動。（彈跳：先把進度條拉到最左邊再拖）</small><label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
+<label for="timeline">影片進度 <output id="clock">0:00 / 0:00</output></label><input id="timeline" type="range" min="0" max="1" step=".01" value="0" disabled>
 <small id="estimate" role="status"></small>
 <div class="buttons"><button id="play" disabled>預覽影片</button><button class="primary" id="render" disabled>開始合成</button><button hidden id="cancel">取消</button><button id="album" hidden>存到相簿</button><a id="save" hidden>下載 MP4</a></div><small id="wakeStatus" role="status" hidden></small><p role="status" id="status">請先選主影片，再加入浮水印。</p>
 <details class="adv" id="exportSettings"><summary>⚙️ 輸出設定 <small id="exportSummary"></small></summary>
-<label for="resolution">畫質</label><select id="resolution"><option value="original">最清楚（原片畫質）</option><option value="1080" selected>標準 1080p（推薦）</option><option value="720">省空間 720p</option></select>
-<label for="exportSpeed">流暢度（FPS）</label><select id="exportSpeed"><option value="quality">跟原片一樣</option><option value="fast" selected>30 FPS（推薦，比較快）</option></select>
-<label for="aspect">畫面比例</label><select id="aspect"><option value="original">跟原片一樣</option><option value="0.5625">直式 9:16（限動、Reels）</option><option value="0.8">4:5（IG 貼文）</option><option value="1">正方形 1:1</option><option value="1.7778">橫式 16:9</option></select>
+<label for="resolution">畫質</label><select id="resolution"><option value="original">原片畫質</option><option value="1080" selected>1080p</option><option value="720">720p</option></select>
+<label for="exportSpeed">流暢度（FPS）</label><select id="exportSpeed"><option value="quality">原片流暢度</option><option value="fast" selected>30 FPS</option></select>
+<label for="aspect">畫面比例</label><select id="aspect"><option value="original">原片比例</option><option value="0.5625">直式 9:16（限動、Reels）</option><option value="0.8">4:5（IG 貼文）</option><option value="1">正方形 1:1</option><option value="1.7778">橫式 16:9</option></select>
 <div id="fitRow" hidden><label for="aspectFit">多出來的部分怎麼辦</label><select id="aspectFit"><option value="cover">裁掉邊緣，畫面填滿</option><option value="contain">加黑邊，完整保留</option></select></div></details>
 <small>合成時請保持在這個畫面。主影片會保留聲音，浮水印影片不會有聲音。</small></section>
 <aside><h2>選主影片</h2><label for="fileA">主影片</label><input id="fileA" type="file" accept="video/*">
@@ -67,7 +67,7 @@ details.adv>label,details.adv>small{display:block}
 <label for="size">大小 <output id="sizeText"></output></label><input id="size" type="range" min="5" max="100" value="50">
 <label for="opacity">透明度 <output id="alphaText"></output></label><input id="opacity" type="range" min="0" max="100" value="65">
 <label for="speed">移動快慢 <output id="speedText"></output></label><input id="speed" type="range" min=".25" max="5" step=".25" value="1">
-<details class="adv" id="cropDetails"><summary>✂️ 裁切（只留下想要的部分）</summary>
+<details class="adv" id="cropDetails"><summary>✂️ 裁切畫面</summary>
 <small>用手指拖曳白框的邊，白框外面的會被裁掉。拖曳框裡面可以移動位置。</small>
 <div id="cropWrap" class="cropWrap"><canvas id="cropView" width="1" height="1"></canvas><div id="cropRect" class="cropRect"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <small>裁切範圍：<output id="cropText"></output></small> <button type="button" id="cropReset">重設裁切</button>
@@ -81,7 +81,7 @@ details.adv>label,details.adv>small{display:block}
 <small id="keyInfo" role="status"></small><label for="keyColor">要去掉的顏色</label><input type="color" id="keyColor" value="#00ff00">
 <label for="tolerance">顏色範圍 <output id="tolText"></output></label><input type="range" id="tolerance" min="0" max="100" value="20">
 <label for="feather">邊緣平滑 <output id="softText"></output></label><input type="range" id="feather" min="0" max="50" value="8"></div>
-<hr><label><input id="tileOn" type="checkbox"> 🔁 平鋪滿版（防盜用）</label>
+<hr><label><input id="tileOn" type="checkbox"> 🔁 平鋪滿版防盜</label>
 <div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
 <label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div></template><template id="textTemplate"><label for="caption">輸入文字</label><textarea id="caption" rows="2" maxlength="240" placeholder="打字後，文字就會出現在影片上"></textarea>
 <div id="textOptions" hidden><label for="textMode">移動方式</label><select id="textMode"></select>
@@ -1959,12 +1959,13 @@ function publishMp4(parts){
     if(downloadUrl)URL.revokeObjectURL(downloadUrl);
     downloadUrl=URL.createObjectURL(exportedFile);
     const shareable=!!navigator.share&&!!navigator.canShare?.({files:[exportedFile]});
-    // 下載連結只在瀏覽器無法分享檔案時才出現（例如部分電腦瀏覽器），iPhone 上不會顯示。
-    const link=$('save');link.href=downloadUrl;link.download=filename;link.hidden=shareable;
+    // 下載 MP4 永遠顯示：電腦可直接下載到瀏覽器設定的資料夾，不受分享功能影響。
+    const link=$('save');link.href=downloadUrl;link.download=filename;link.hidden=false;
+    // 分享／存到相簿是額外功能，不自動彈出分享選單，避免阻擋電腦使用者下載。
     $('album').hidden=!shareable;
-    say(shareable?'MP4 已完成。點「存到相簿」，在分享選單選「儲存影片」。':'MP4 已完成。此瀏覽器無法直接存到相簿，請點「下載 MP4」。');
-    // 網頁無法在背景直接寫入相簿；先嘗試自動開啟分享選單，被瀏覽器擋下就維持手動按鈕。
-    if(shareable)navigator.share({files:[exportedFile]}).catch(()=>{});
+    say(shareable
+      ?'MP4 已完成。點「下載 MP4」可儲存到電腦；若要傳送或存到手機相簿，再點「存到相簿」。'
+      :'MP4 已完成。請點「下載 MP4」儲存到電腦。');
 }
 $('render').onclick=async()=>{
  pause();busy=true;discarded=false;refresh();say('正在準備匯出…');
