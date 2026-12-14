@@ -105,14 +105,14 @@ details.feature-fold button{margin:10px 2px 4px}
 <details class="adv feature-fold" id="tileFold"><summary>🔁 平鋪滿版防盜</summary>
 <div id="tileOptions" hidden><label for="tileGap">間距 <output id="tileGapText"></output></label><input id="tileGap" type="range" min="0" max="300" value="80">
 <label for="tileAngle">傾斜角度 <output id="tileAngleText"></output></label><input id="tileAngle" type="range" min="-60" max="60" value="-30"></div></details></template><template id="textTemplate"><label for="caption">輸入文字</label><textarea id="caption" rows="2" maxlength="240" placeholder="打字後，文字就會出現在影片上"></textarea>
-<div id="textOptions" hidden><label for="textMode">移動方式</label><select id="textMode"></select>
+<div id="textOptions"><label for="textMode">移動方式</label><select id="textMode"></select>
+<label for="textFont">字型</label><select id="textFont"><option value="system">預設</option><option value="sans">黑體</option><option value="serif">明體（宋體）</option><option value="round">圓體</option><option value="kai">楷體（手寫感）</option><option value="mono">等寬字</option></select>
 <label for="textColor">文字顏色</label><input type="color" id="textColor" value="#ffffff">
+<label for="textStrokeColor">外框顏色</label><input type="color" id="textStrokeColor" value="#171422">
 <label for="textSize">文字大小 <output id="textSizeOut"></output></label><input type="range" id="textSize" min="2" max="22" value="7">
 <label for="textOpacity">透明度 <output id="textAlphaOut"></output></label><input type="range" id="textOpacity" min="0" max="100" value="100">
 <label for="textSpeed">移動快慢 <output id="textSpeedOut"></output></label><input type="range" id="textSpeed" min=".25" max="5" step=".25" value="1">
-<details class="adv"><summary>🖋️ 文字樣式（字型、外框、陰影、底色）</summary>
-<label for="textFont">字型</label><select id="textFont"><option value="system">預設</option><option value="sans">黑體</option><option value="serif">明體（宋體）</option><option value="round">圓體</option><option value="kai">楷體（手寫感）</option><option value="mono">等寬字</option></select>
-<label for="textStrokeColor">外框顏色</label><input type="color" id="textStrokeColor" value="#171422">
+<details class="adv"><summary>🖋️ 文字樣式（外框粗細、陰影、底色）</summary>
 <label for="textStroke">外框粗細 <output id="textStrokeOut"></output></label><input type="range" id="textStroke" min="0" max="20" step="0.5" value="7.5">
 <label><input type="checkbox" id="textShadow"> 加陰影</label>
 <label><input type="checkbox" id="textBgOn"> 加底色</label>
@@ -1182,8 +1182,9 @@ function addLayer(file=null){
  for(const el of controls.querySelectorAll('[id]')){nodes.set(el.id,el);el.id='layer-'+id+'-'+el.id}
  for(const label of controls.querySelectorAll('label[for]'))label.htmlFor='layer-'+id+'-'+label.htmlFor;
  const $=key=>nodes.get(key);
- const remove=document.createElement('button');remove.textContent='移除此圖層';remove.className='removeLayer';
- controls.append(remove);panel.append(summary,controls);panel.open=true;
+ const remove=document.createElement('button');remove.type='button';remove.textContent='移除此圖層';remove.className='removeLayer';
+ // 刪除按鈕獨立於設定 fieldset，避免設定區停用時連刪除按鈕也被鎖住。
+ panel.append(summary,controls,remove);panel.open=true;
  for(const other of layers)other.panel.open=false;
  document.getElementById('layers').append(panel);
  const title=()=>summary.textContent=isText?('文字 '+id+' · '+($('caption').value.trim().slice(0,24)||'尚未輸入')):file.name;
@@ -1255,7 +1256,7 @@ function addLayer(file=null){
   },
   paint(W,H,mediaTime){
    layer.box=null;if(!layer.ready())return;
-   if(isText){drawText(W,H,mediaTime);return}
+   if(isText){drawText(W,H,mediaTime,$);return}
    if(gif)gif.at(mediaTime);
    layer.updateCropView?.();
    const {w,h}=mediaGeometry(W,H);
@@ -1497,7 +1498,10 @@ function place(w,h,mode,speed,mediaTime){
  }
  return layer.box={x:x*(canvas.width-w),y:y*(canvas.height-h),w,h};
 }
-function drawText(W,H,mediaTime){
+function drawText(W,H,mediaTime,getControl){
+ // 文字圖層控制項位於 template clone，ID 已改為 layer-N-*；
+ // 使用該圖層自己的控制項查找器，確保輸入內容及樣式能正確讀取。
+ const $=getControl;
  const lines=$('caption').value.trim().split(/\r?\n/);
  const family=textFonts[$('textFont').value]||textFonts.system;
  const font=Math.min(Math.min(W,H)*$('textSize').value/100,H/(1.5*lines.length));
@@ -1537,7 +1541,7 @@ function drawText(W,H,mediaTime){
 }
  function updateControls(){
   if(isText){
-   $('textOptions').hidden=!layer.ready();title();
+   $('textOptions').hidden=false;title();
    $('textSizeOut').value=$('textSize').value+'%';$('textAlphaOut').value=$('textOpacity').value+'%';$('textSpeedOut').value=$('textSpeed').value+'×';
    $('textStrokeOut').value=$('textStroke').value+'%';$('textBgOut').value=$('textBgAlpha').value+'%';
   }else{
@@ -1552,8 +1556,16 @@ function drawText(W,H,mediaTime){
    $('tileGapText').value=$('tileGap').value+'%';$('tileAngleText').value=$('tileAngle').value+'°';
   }
  }
- $('keyFold').addEventListener('toggle',()=>{if($('keyFold').open)showSample();updateControls();draw();refresh()});
+ $('keyFold')?.addEventListener('toggle',()=>{if($('keyFold').open)showSample();updateControls();draw();refresh()});
  $('tileFold').addEventListener('toggle',()=>{updateControls();draw();refresh()});
+ if(isText){
+  // 使用 input 事件即時同步文字圖層標題及設定區顯示狀態（包含手機輸入法）。
+  $('caption').addEventListener('input',()=>{
+   title();
+   $('textOptions').hidden=false;
+   draw();refresh();
+  });
+ }
  controls.oninput=e=>{
   if(!isText){
    const pairs={cropTop:'cropBottom',cropBottom:'cropTop',cropLeft:'cropRight',cropRight:'cropLeft'};
@@ -1569,14 +1581,40 @@ function drawText(W,H,mediaTime){
   if(e.target===$('keyColor')){autoPick=false;$('keyInfo').textContent='手動選色 '+$('keyColor').value.toUpperCase()}
   updateControls();draw();refresh();
  };
- remove.onclick=()=>{
+ // 字型與顏色控制在部分瀏覽器主要派發 change 事件；明確監聽 input/change，
+ // 避免必須點擊預覽畫布才刷新文字圖層。
+ if(isText){
+  // 文字設定使用捕獲階段監聽，確保滑桿、色彩選擇器、字型選單
+  // 在值變動當下就重繪暫停中的主預覽，不必點擊畫布或播放影片。
+  let textPreviewFrame=0;
+  const redrawTextPreview=()=>{
+   updateControls();
+   if(textPreviewFrame)cancelAnimationFrame(textPreviewFrame);
+   textPreviewFrame=requestAnimationFrame(()=>{
+    textPreviewFrame=0;
+    if(!removed&&!busy&&a.paused)draw(a.currentTime);
+    else if(!removed&&!busy)draw(a.currentTime);
+   });
+  };
+  const liveTextControls=['caption','textFont','textColor','textStrokeColor','textSize','textOpacity','textSpeed','textMode','textStroke','textShadow','textBgOn','textBgColor','textBgAlpha'];
+  for(const key of liveTextControls){
+   const control=$(key);
+   if(!control)continue;
+   control.addEventListener('input',redrawTextPreview,true);
+   control.addEventListener('change',redrawTextPreview,true);
+  }
+ }
+ remove.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();
   if(busy)return;
   document.getElementById('limitNotice').textContent='';
-  pause();removed=true;layers.splice(layers.indexOf(layer),1);
+  pause();removed=true;
+  const layerIndex=layers.indexOf(layer);
+  if(layerIndex>=0)layers.splice(layerIndex,1);
   if(layer.video){layer.video.pause();layer.video.remove()}
   if(overlay&&overlay.src){const url=overlay.src;overlay.onerror=overlay.onload=overlay.onloadeddata=null;overlay.removeAttribute('src');if(layer.video)overlay.load();URL.revokeObjectURL(url)}
   panel.remove();draw();refresh();say('已移除圖層。');
- };
+ });
  let firstPaint=0;
  const loaded=()=>{
   if(removed||!overlayReady())return;
